@@ -34,6 +34,8 @@ $suites = @(
     "tests\Test-AntigravityDbTitles.ps1",
     "tests\Test-AntiSlopDesignSystem.ps1",
     "tests\Test-MultiSessionWorktree.ps1",
+    "tests\Test-ContextSelectArchitecture.ps1",
+    "tests\Test-VisualReportSystem.ps1",
     "tests\Chaos-MultiSession.ps1",
     "tests\Chaos-WorkersSubNodes.ps1",
     "tests\Chaos-AuxiliarySection.ps1",

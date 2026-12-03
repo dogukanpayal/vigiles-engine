@@ -340,6 +340,30 @@ if ($toolName -eq "run_command") {
         exit 0
     }
 
+    if ($cmd -match '(?i)\bgit\s+(add|commit)\b.*(\.vigiles-raporlar|\.vigiles-rapor\.html|visual_changes\.json)' -or
+        $cmd -match '(?i)git_push_manager.*-Action\s+Add.*(\.vigiles-raporlar|\.vigiles-rapor\.html|visual_changes\.json)') {
+        $raporTelemetry = @{
+            step        = 9
+            totalSteps  = 15
+            activeNode  = "node-shield"
+            animClass   = "node-active-red"
+            status      = "RAPOR_PUSH_ENGELI"
+            title       = "GÜVENLİK ENGELİ: Görsel Rapor GitHub'a Eklenemez!"
+            sender      = "[9. GÜVENLİK MUHAFIZI]"
+            message     = "Vigiles görsel raporları (.vigiles-raporlar/ ve *.vigiles-rapor.html) yalnızca yereldir; Git/GitHub'a ekleme bloke edildi."
+            timestamp   = (Get-Date).ToString("HH:mm:ss")
+            badge       = @{ id = "badge-shield"; text = "RAPOR KORUNDU"; class = "bg-rose-500/20 text-rose-400 border-rose-500/40 font-bold animate-pulse" }
+        }
+        Send-Telemetry $raporTelemetry
+
+        $response = @{
+            decision = "deny"
+            reason   = "[RAPOR PUSH ENGELI]: Vigiles gorsel raporlari (.vigiles-raporlar/ ve *.vigiles-rapor.html) asla Git deposuna veya GitHub push paketine eklenemez!"
+        }
+        Write-Output ($response | ConvertTo-Json -Compress)
+        exit 0
+    }
+
     if ($cmd -match 'git\s+push\s+.*--force.*(main|master)') {
         $response = @{
             decision = "deny"
@@ -414,6 +438,20 @@ if (-not $isInternalStateFile) {
                 desc        = "Kaos Testi: Eşzamanlı istekler ve sınır değer saldırıları püskürtülüyor."
                 timestamp   = $time
                 badge       = @{ id = "badge-chaos"; text = "Stres Saldırısı"; class = "bg-amber-500/20 text-amber-400 border-amber-500/40 font-bold animate-pulse" }
+            }
+        } elseif ($cmd -match 'visual_report_generator\.ps1') {
+            $telemetry = @{
+                step        = 11
+                totalSteps  = 15
+                activeNode  = "node-tester"
+                animClass   = "node-active-default"
+                status      = "GORSEL_RAPOR_URETILIYOR"
+                title       = "AŞAMA 11 / 15: Görsel Değişiklik Raporu Hazırlanıyor"
+                sender      = "[11. ÖZEL TESTÇİ (Görsel QA)]"
+                message     = "Sade HTML görsel değişiklik raporu üretiliyor."
+                desc        = "Düşük Token Raporlama: Ekran görüntüleri gömülü HTML raporu oluşturuluyor ve .gitignore korunuyor."
+                timestamp   = $time
+                badge       = @{ id = "badge-tester"; text = "Rapor Üretiliyor"; class = "bg-emerald-500/20 text-emerald-400 border-emerald-500/40 font-bold animate-pulse" }
             }
         } elseif ($cmd -match 'git_push_manager.*-Action\s+(Prep|Remove|Add|Status|Reset)') {
             $telemetry = @{
@@ -514,7 +552,7 @@ if (-not $isInternalStateFile) {
                 timestamp   = $time
                 badge       = @{ id = "badge-architect"; text = "Plan Çiziliyor"; class = "bg-indigo-500/20 text-indigo-400 border-indigo-500/40 font-bold animate-pulse" }
             }
-        } elseif ($path -match 'KURALLAR\.md') {
+        } elseif ($path -match 'KURALLAR\.md|(^|[\\/])AGENTS\.md$') {
             $telemetry = @{
                 step        = 14
                 totalSteps  = 15
@@ -523,8 +561,8 @@ if (-not $isInternalStateFile) {
                 status      = "HAFIZA_GUNCELLEME"
                 title       = "AŞAMA 14 / 15: Hafıza Uzmanı Devrede"
                 sender      = "[14. HAFIZA UZMANI (Memory Extractor)]"
-                message     = "Şirket Anayasası ve Kurallar (KURALLAR.md) güncelleniyor."
-                desc        = "Kurumsal Hafıza: Görevden öğrenilen dersler kalıcı anayasaya işleniyor."
+                message     = "Şirket Anayasası ve Kurallar ($leaf) güncelleniyor."
+                desc        = "Kurumsal Hafıza: Görevden öğrenilen dersler kalıcı anayasaya veya klasör kurallarına işleniyor."
                 timestamp   = $time
                 badge       = @{ id = "badge-memory"; text = "Hafıza Kaydediliyor"; class = "bg-purple-500/20 text-purple-400 border-purple-500/40 font-bold animate-pulse" }
             }
@@ -570,17 +608,17 @@ if (-not $isInternalStateFile) {
                 timestamp   = $time
                 badge       = @{ id = "badge-chaos"; text = "Kaos Kodlanıyor"; class = "bg-amber-500/20 text-amber-400 border-amber-500/40 font-bold animate-pulse" }
             }
-        } elseif ($path -match 'live_playground') {
+        } elseif ($path -match 'live_playground|visual_report\.html$') {
             $telemetry = @{
                 step        = 15
                 totalSteps  = 15
                 activeNode  = "node-playground"
                 animClass   = "node-active-green"
                 status      = "CANLI_ARAYUZ_HAZIR"
-                title       = "AŞAMA 15 / 15: Canlı Deneme Tahtası Hazır!"
+                title       = "AŞAMA 15 / 15: Canlı Deneme Tahtası & Görsel Rapor Hazır!"
                 sender      = "[16. CANLI DENEME TAHTASI]"
-                message     = "İnteraktif Test Arayüzü (live_playground.html) güncellendi."
-                desc        = "Vibe Coder Deneyimi: Ürünü tarayıcınızda canlı deneyebilirsiniz."
+                message     = "İnteraktif Test Arayüzü / Görsel Rapor ($leaf) güncellendi."
+                desc        = "Vibe Coder Deneyimi: Çıktıyı yan panelde veya tarayıcınızda canlı inceleyebilirsiniz."
                 timestamp   = $time
                 badge       = @{ id = "badge-playground"; text = "CANLI AKTİF"; class = "bg-emerald-500/20 text-emerald-400 border-emerald-500/40 font-bold animate-pulse" }
             }
@@ -643,7 +681,7 @@ if (-not $isInternalStateFile) {
     elseif ($toolName -eq "read_file") {
         $path = if ($args.Path) { $args.Path } else { "" }
         $leaf = Split-Path $path -Leaf
-        if ($path -match 'KURALLAR|DURUM') {
+        if ($path -match 'KURALLAR|DURUM|(^|[\\/])AGENTS\.md$') {
             $telemetry = @{
                 step        = 1
                 totalSteps  = 15
