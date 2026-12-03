@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{REPORT_TITLE}}</title>
+  <script>
+    (function () {
+      var saved = "";
+      try { saved = localStorage.getItem("vigiles-rapor-theme") || ""; } catch (e) {}
+      if (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        saved = "dark";
+      }
+      document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+    })();
+  </script>
+  <style>
+    :root, [data-theme="light"] {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --accent-text: #115e59;
+      --border: #d1d5db;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --warning-bg: #fef3c7;
+      --warning-text: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+      color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-subtle: #1a2234;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-soft: #134e4a;
+      --accent-text: #99f6e4;
+      --border: #263147;
+      --success-bg: #14532d;
+      --success-text: #bbf7d0;
+      --warning-bg: #78350f;
+      --warning-text: #fde68a;
+      --danger-bg: #7f1d1d;
+      --danger-text: #fecaca;
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .report-header {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent-text);
+      background-color: var(--accent-soft);
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    .summary-text {
+      margin: 0;
+      color: var(--muted);
+      max-width: 68ch;
+      font-size: 14px;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--surface-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .theme-btn:focus-visible,
+    .shot-trigger:focus-visible,
+    .modal-close:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .meta-item strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .git-notice {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .report-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .report-item {
+      display: grid;
+      grid-template-columns: minmax(240px, 340px) 1fr;
+      gap: 24px;
+      align-items: start;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .shot-column {
+      min-width: 0;
+    }
+
+    .shot-trigger {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--surface-subtle);
+      cursor: zoom-in;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .shot-trigger:hover {
+      border-color: var(--accent);
+    }
+
+    .shot-img {
+      display: block;
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      background-color: var(--surface-subtle);
+    }
+
+    .shot-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .shot-fallback {
+      display: none;
+      padding: 24px 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--danger-text);
+      background-color: var(--danger-bg);
+    }
+
+    .shot-trigger.is-error .shot-img {
+      display: none;
+    }
+
+    .shot-trigger.is-error .shot-fallback {
+      display: block;
+    }
+
+    .detail-column {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .item-index {
+      font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .badge-added {
+      background-color: var(--success-bg);
+      color: var(--success-text);
+    }
+
+    .badge-updated {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .badge-fixed {
+      background-color: var(--warning-bg);
+      color: var(--warning-text);
+    }
+
+    .item-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .item-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text);
+      max-width: 65ch;
+      overflow-wrap: anywhere;
+    }
+
+    .file-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .file-tag {
+      font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-subtle);
+      color: var(--muted);
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .empty-state {
+      background-color: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 32px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(15, 23, 42, 0.85);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox.is-open {
+      display: flex;
+    }
+
+    .lightbox-panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-width: 1120px;
+      width: 100%;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lightbox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .lightbox-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .modal-close {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--surface-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lightbox-body {
+      padding: 16px;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      background-color: var(--bg);
+    }
+
+    .lightbox-body img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 16px 12px 32px;
+      }
+
+      .report-header {
+        padding: 16px;
+      }
+
+      .report-item {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="report-header">
+      <div class="header-top">
+        <div>
+          <span class="brand-tag">VIGILES GORSEL RAPOR</span>
+          <h1>{{REPORT_TITLE}}</h1>
+          <p class="summary-text">{{TASK_SUMMARY}}</p>
+        </div>
+        <button type="button" class="theme-btn" id="theme-toggle" aria-label="Temayı değiştir">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <span id="theme-label">Koyu Tema</span>
+        </button>
+      </div>
+
+      <div class="meta-bar">
+        <span class="meta-item">Proje: <strong>{{PROJECT_NAME}}</strong></span>
+        <span class="meta-item">Vites: <strong>{{MODE_BADGE}}</strong></span>
+        <span class="meta-item">Tarih: <strong>{{GENERATED_AT}}</strong></span>
+        <span class="meta-item">Toplam Kayıt: <strong style="font-variant-numeric: tabular-nums;">{{ITEM_COUNT}}</strong></span>
+      </div>
+      <div class="git-notice">
+        Yerel inceleme dosyasıdır: <code>.gitignore</code> içinde korunur ve GitHub push paketine eklenemez.
+      </div>
+    </header>
+
+    <section class="report-list" aria-label="Görsel değişiklik listesi">
+      {{REPORT_ITEMS_HTML}}
+    </section>
+  </main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+    <div class="lightbox-panel">
+      <div class="lightbox-head">
+        <span class="lightbox-title" id="lightbox-title">Ekran Görüntüsü</span>
+        <button type="button" class="modal-close" id="lightbox-close">Kapat (ESC)</button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="" alt="">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById("theme-toggle");
+      var label = document.getElementById("theme-label");
+
+      function syncThemeText() {
+        var isDark = root.getAttribute("data-theme") === "dark";
+        if (label) label.textContent = isDark ? "Açık Tema" : "Koyu Tema";
+      }
+      syncThemeText();
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try { localStorage.setItem("vigiles-rapor-theme", next); } catch (e) {}
+          syncThemeText();
+        });
+      }
+
+      var lightbox = document.getElementById("lightbox");
+      var lbImg = document.getElementById("lightbox-img");
+      var lbTitle = document.getElementById("lightbox-title");
+      var lbClose = document.getElementById("lightbox-close");
+      var lastTrigger = null;
+
+      function closeModal() {
+        if (!lightbox) return;
+        lightbox.classList.remove("is-open");
+        lightbox.setAttribute("hidden", "");
+        if (lbImg) lbImg.src = "";
+        if (lastTrigger && typeof lastTrigger.focus === "function") {
+          lastTrigger.focus();
+        }
+      }
+
+      document.querySelectorAll(".shot-trigger").forEach(function (trigger) {
+        trigger.addEventListener("click", function () {
+          if (trigger.classList.contains("is-error")) return;
+          var img = trigger.querySelector("img");
+          if (!img || !img.src || !lightbox || !lbImg) return;
+          lastTrigger = trigger;
+          lbImg.src = img.src;
+          lbImg.alt = img.alt || "Ekran görüntüsü";
+          if (lbTitle) lbTitle.textContent = trigger.getAttribute("data-title") || "Ekran Görüntüsü";
+          lightbox.removeAttribute("hidden");
+          lightbox.classList.add("is-open");
+          if (lbClose) lbClose.focus();
+        });
+      });
+
+      if (lbClose) {
+        lbClose.addEventListener("click", closeModal);
+      }
+      if (lightbox) {
+        lightbox.addEventListener("click", function (ev) {
+          if (ev.target === lightbox) closeModal();
+        });
+      }
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && lightbox && lightbox.classList.contains("is-open")) {
+          closeModal();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

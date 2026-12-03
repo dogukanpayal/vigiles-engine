@@ -55,7 +55,7 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
 ### 3. Test ve Doğrulama Katmanı
 11. **ÖZEL TESTER (Görsel ve Canlı QA Uzmanı)**:
     - Canlı uygulamayı/sunucuyu ayaklandırır (`run_command`), E2E test senaryolarını çalıştırır (Playwright/Puppeteer/curl).
-    - Gerçek ekran görüntüleri (`.png`) alarak Tasarım Yargıcı ve Bağımsız Yargıca görsel kanıt sunar.
+    - Gerçek ekran görüntüleri (`.png`) alarak Tasarım Yargıcı ve Bağımsız Yargıca görsel kanıt sunar; UI görevlerinde olası `/rapor` isteği için `<artifactDirectoryPath>/visual_changes.json` içine 1–2 cümlelik kısa not bırakır.
 12. **KAOS MÜHENDİSİ (Chaos Monkey / Adversarial Testing)**:
     - Butonları seri spamlar (çift tıklama, race condition kontrolleri).
     - Ağ kopmalarını / simüle gecikmeleri dener, sınır değerleri zorlar (10.000 karakter, SQL/XSS payload'ları).
@@ -94,6 +94,8 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
       * Oturum ana klasörde çalıştıysa ve Bağımsız Yargıç onay verdiyse sistem durur ve kullanıcıya haber verir:
         > 🚀 **Çalışma Tamamlandı ve Doğrulandı!**  
         > Pushlanacak dosyaları incelemek için **`/pushprep`**, doğrudan önizleyip GitHub'a göndermek için **`/push`** komutunu yazabilirsiniz.
+      * **Koşullu `/rapor` Önerisi (Yalnızca Görsel/UI Değişikliklerinde):** Oturumda görünen arayüzde (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, UI bileşeni/stili vb.) değişiklik yapıldıysa veya UI ekran görüntüsü alındıysa teslimat mesajının en altına şu tek satırlık öneriyi ekle *(salt backend/CLI/betik/doküman işlerinde kesinlikle ekleme)*:
+        > 🖼️ Yapılan görsel değişiklikleri ekran görüntülü incelemek için **`/rapor`** komutunu yazabilirsiniz.
     - **İki Aşamalı Seçici Pipeline (`/pushprep`, `/pushremove`, `/pushadd`, `/push`)**:
       * `/pushprep`: Gidecek tüm dosyaları ve bekleyen commitleri numaralandırıp `.git/vigiles/pushprep.json` manifestosuna kaydeder.
       * `/pushremove <no|dosya>` / `/pushadd <no|dosya>`: Yerel dosyayı koruyarak paketten çıkarır (opsiyonel `--ignore`) veya ekler.

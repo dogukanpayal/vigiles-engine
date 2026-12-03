@@ -153,11 +153,11 @@ Yalnızca sohbette `/live` (veya `/mission-control`, `/hud`) komutunu çalışt�
 ```text
 .
 ├── core/                                      # Küresel Sistem Bileşenleri
-│   ├── skills/                                # Pro (/pro), Merge (/merge), ChatDiff (/chatdiff), ThinkDeep, Think, Design, Lite, Live, Push
+│   ├── skills/                                # Pro (/pro), Rapor (/rapor), Merge (/merge), ChatDiff (/chatdiff), ThinkDeep, Think, Design, Lite, Live, Push
 │   │   └── design/                            # Anti-Slop UI Tasarım Disiplini & references/anti_slop_catalog.md
-│   ├── templates/                             # Tek Kaynak Web Arayüzleri (HUD, Playground) & Şablonlar
+│   ├── templates/                             # Tek Kaynak Web Arayüzleri (HUD, Playground, Görsel Rapor) & Şablonlar
 │   │   └── DESIGN.template.md                 # Proje Bazlı Tasarım Sözleşmesi (DESIGN.md) Şablonu
-│   ├── scripts/                               # session/merge/ledger/chatdiff, command_watchdog, sentinel_guard, telemetry_server, git_push_manager
+│   ├── scripts/                               # session/merge/ledger/chatdiff, visual_report_generator, command_watchdog, sentinel_guard, telemetry_server, git_push_manager
 │   └── hooks.json                             # Taşınabilir Antigravity Engine Lifecycle Hooks
 │
 ├── tests/                                     # Konsolide Sistem, İzolasyon & Kaos Test Paketi (24 Paket)
@@ -188,6 +188,7 @@ Antigravity ortamınızı tam donanımlı bir Ar-Ge ve Yazılım Fabrikasına d�
 | **Design (Anti-Slop UI Disiplini)** | `/design` *(veya `/ui`, `/anti-slop`)* | 4 satırlık Tasarım Tezi, klişe kara listesi, `DESIGN.md` sözleşmesi, WCAG AA & Takas Testi *(Backend/CLI'da 0 kota)* | 🎨 UI Tasarım & `DESIGN.md` Sözleşmesi | 0 (`design-critic` `/pro` içinde) |
 | **Vigiles Pro (Ağır İnşaat)** | `/pro` | Sıfırdan modül inşası, ağır refactor, TDD kapalı döngü, Kaos testi, Bağımsız Yargıç onayı | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
 | **Vigiles Light (Cerrahi Hız)** | `/lite` | Hızlı bugfix, CSS/Tailwind rötüşları, <30s müdahale, hedefli tekil sanity test | ✅ Evet (Nokta Atışı Cerrahi) | 0 |
+| **Görsel Değişiklik Raporu** | `/rapor` | Arayüz değişiklikleri için ekran görüntülü ve kısa açıklamalı sade HTML rapor üretir (`.gitignore` + GitHub push engelli, 0 HTML token) | ❌ Yalnızca Yerel Rapor + `.gitignore` | 0 / `browser` *(eksikse)* |
 | **Git Push Manager (Dağıtım)** | `/pushprep`, `/pushremove`, `/pushadd`, `/push` | İki aşamalı önizlemeli & seçici Git pipeline'ı (Zero-Leak + Stage Parity) | ❌ Yalnızca Git Dağıtımı | 0 |
 | **Sohbet Değişiklik Görünümü** | `/chatdiff` *(ve `--list`, `<hedef>`, `--diff`)* | Yalnızca bu sohbete (veya seçilen sohbete) özel bekleyen değişiklikleri, paralel worktree ve yerel commitleri salt-okunur listeler | ❌ **ASLA (Zero-Mutation)** | 0 |
 | **Paralel Worktree Merge** | `/merge` | Aynı repoda paralel açılan `/pro` worktree şantiyesini kontrollü 3-way birleştirme ile ana klasöre aktarır | ✅ Kontrollü 3-Way Merge | 0 |

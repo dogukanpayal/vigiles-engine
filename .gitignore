@@ -25,3 +25,7 @@ live_state.js
 live_events.jsonl
 active_workers.json
 SABAH_RAPORU.md
+
+# Vigiles Visual Reports (Never commit/push)
+.vigiles-raporlar/
+*.vigiles-rapor.html

@@ -94,6 +94,8 @@ Kullanıcının talimatını okur okumaz sohbete şu formatta mikro-planı sunun
 
 🚀 Pushlanacak dosyaları incelemek için **/pushprep**, önizleyip GitHub'a göndermek için **/push** komutunu yazabilirsiniz.
 ```
+- **Koşullu `/rapor` Önerisi (Yalnızca UI Değiştiyse):** Bu oturumda yalnızca arayüz/görsel katmanda (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte` vb.) değişiklik yapıldıysa teslimat mesajının en altına şu tek satırı ekle *(salt backend/CLI/test/doküman işlerinde ekleme; `/lite` sırasında ekstra ekran görüntüsü alma)*:
+  `🖼️ Yapılan görsel değişiklikleri ekran görüntülü incelemek için **/rapor** komutunu yazabilirsiniz.`
 
 ---
 

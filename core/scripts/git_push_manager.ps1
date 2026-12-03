@@ -476,6 +476,11 @@ function Test-ZeroLeakFile([string]$repoRoot, [string]$relPath, [string]$statusX
     if ($norm -match '\.(pem|key|p12|pfx)$' -or $leaf -in @('id_rsa', 'id_ed25519', 'id_dsa', 'secrets.json')) {
         return @{ IsLeak = $true; Reason = "Ozel anahtar/gizli dosya ($leaf) tespit edildi!" }
     }
+    if ($norm -match '(?i)(^|/)\.vigiles-raporlar(/|$)' -or
+        $leaf -match '(?i)\.vigiles-rapor\.html$' -or
+        $leaf -ieq 'visual_changes.json') {
+        return @{ IsLeak = $true; Reason = "Vigiles gorsel raporu ($norm) asla Git/GitHub'a gonderilemez!" }
+    }
 
     if ($statusXy -match 'D') {
         return @{ IsLeak = $false; Reason = "" }
@@ -1148,9 +1153,10 @@ function Resolve-DiskFileForAdd($ctx, [string]$tok) {
     $hits = [System.Collections.Generic.List[string]]::new()
     $wc = New-Object System.Management.Automation.WildcardPattern ($norm, [System.Management.Automation.WildcardOptions]::IgnoreCase)
 
+    $isDirTarget = Test-Path -LiteralPath $direct -PathType Container
     foreach ($f in $allFiles) {
         $rel = $f.FullName.Substring($ctx.RepoRoot.Length).TrimStart('\', '/').Replace('\', '/')
-        if ($rel -ieq $norm -or $f.Name -ieq $norm -or ($norm -match '[\*\?]' -and ($wc.IsMatch($rel) -or $wc.IsMatch($f.Name))) -or $rel.EndsWith("/$norm", [System.StringComparison]::OrdinalIgnoreCase)) {
+        if ($rel -ieq $norm -or $f.Name -ieq $norm -or ($isDirTarget -and $rel.StartsWith("$norm/", [System.StringComparison]::OrdinalIgnoreCase)) -or ($norm -match '[\*\?]' -and ($wc.IsMatch($rel) -or $wc.IsMatch($f.Name))) -or $rel.EndsWith("/$norm", [System.StringComparison]::OrdinalIgnoreCase)) {
             $hits.Add($rel)
         }
     }
