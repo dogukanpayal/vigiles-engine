@@ -6,7 +6,7 @@ $ErrorActionPreference = "Continue"
 $OutputEncoding           = [System.Text.Encoding]::UTF8
 $ws = $PSScriptRoot
 
-$suiteTimeoutSec = 180
+$suiteTimeoutSec = 300
 if ($env:VIGILES_SUITE_TIMEOUT_SEC -match '^\d+$') {
     $parsedTimeout = [int]$env:VIGILES_SUITE_TIMEOUT_SEC
     if ($parsedTimeout -ge 5) { $suiteTimeoutSec = $parsedTimeout }

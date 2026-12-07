@@ -402,7 +402,7 @@ function Test-IsMasterSuiteWorkload([string]$commandLine) {
 }
 
 function Test-IsHeavyWorkload([string]$commandLine) {
-    return ($commandLine -match '(?i)(npm\s+(install|ci|audit|test|run\s+build)|pnpm\s+(install|build|test)|yarn\s+(install|build|test)|pip\s+install|cargo\s+(build|test)|pytest|vitest|playwright|jest|tsc\b|next\s+build|vite\s+build|Run-MasterVerification|Test-|Chaos-)')
+    return ($commandLine -match '(?i)(npm\s+(install|ci|audit|test|run\s+(build|test|lint|typecheck|e2e|check|verify))|pnpm\s+(install|build|test|run\s+(build|test|lint|typecheck|e2e|check|verify))|yarn\s+(install|build|test|run\s+(build|test|lint|typecheck|e2e|check|verify))|bun\s+(install|add|build|test|run\s+(build|test|lint|typecheck|e2e|check|verify))|pip\s+install|uv\s+(pip|sync)|poetry\s+install|composer\s+install|cargo\s+(build|test)|dotnet\s+(build|test|restore|publish)|go\s+(build|test)|docker(\s+compose)?\s+(build|pull|push|up|run)|git\s+(clone|fetch|pull|push)|pytest|vitest|playwright|jest|tsc\b|next\s+build|vite\s+build|mvn\b|gradle\b|cmake\b|winget\b|choco\b|scoop\b|Invoke-WebRequest|Run-MasterVerification|Test-|Chaos-|Scenario-)')
 }
 
 # --- ANA AKIS ---
@@ -476,8 +476,9 @@ if ($null -ne $toolArgs.NotificationTimeoutSeconds) {
     try { $existingNotify = [int]$toolArgs.NotificationTimeoutSeconds } catch {}
 }
 
-$recommendedNotify = if ($isThinkMode -or $isFastRead) { 15 } elseif ($isMasterSuite) { 120 } elseif ($isHeavy) { 90 } else { 45 }
-if ($null -eq $existingNotify -or $existingNotify -le 0 -or $existingNotify -gt 600) {
+$recommendedNotify = if ($isThinkMode -or $isFastRead) { 15 } elseif ($isMasterSuite) { 180 } elseif ($isHeavy) { 120 } else { 60 }
+$hasValidCustomNotify = ($null -ne $existingNotify -and $existingNotify -gt 0 -and $existingNotify -le 1200)
+if (-not $hasValidCustomNotify) {
     $overwrite["NotificationTimeoutSeconds"] = $recommendedNotify
 }
 
@@ -498,8 +499,16 @@ if (Test-Path $wrapperScript) {
         try { New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null } catch {}
     }
 
-    $idleSec = if ($isMasterSuite) { 90 } elseif ($isHeavy) { 60 } else { 45 }
-    $hardSec = if ($isMasterSuite) { 900 } elseif ($isHeavy) { 240 } else { 180 }
+    $idleSec = if ($isMasterSuite) { 120 } elseif ($isHeavy) { 180 } else { 90 }
+    $hardSec = if ($isMasterSuite) { 1200 } elseif ($isHeavy) { 600 } else { 300 }
+    if ($hasValidCustomNotify) {
+        if ($existingNotify -ge $hardSec) {
+            $hardSec = [Math]::Min(1800, $existingNotify + 60)
+        }
+        if ($existingNotify -gt $idleSec) {
+            $idleSec = [Math]::Min(300, $existingNotify)
+        }
+    }
 
     $cid = if ($payload.conversationId) { [string]$payload.conversationId } else { "" }
     $artDir = if ($payload.artifactDirectoryPath) { [string]$payload.artifactDirectoryPath } else { "" }

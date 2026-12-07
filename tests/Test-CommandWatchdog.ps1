@@ -216,8 +216,8 @@ try {
             args = @{ CommandLine = "npx vitest run"; IsDaemon = $false }
         }
     }
-    Assert-Test "vitest run -> allow + NotificationTimeoutSeconds=90 + sarmalanmis olmali" `
-        ($resVitestRun.Json -and $resVitestRun.Json.decision -eq "allow" -and $resVitestRun.Json.overwrite.NotificationTimeoutSeconds -eq 90 -and $resVitestRun.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') `
+    Assert-Test "vitest run -> allow + NotificationTimeoutSeconds=120 + sarmalanmis olmali" `
+        ($resVitestRun.Json -and $resVitestRun.Json.decision -eq "allow" -and $resVitestRun.Json.overwrite.NotificationTimeoutSeconds -eq 120 -and $resVitestRun.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') `
         "Stdout=$($resVitestRun.Stdout)"
 
     # --------------------------------------------------------------------------
@@ -234,15 +234,83 @@ try {
         }
     }
     $plainStateCreated = (Test-Path (Join-Path $plainArtifactDir "live_state.json")) -or (Test-Path (Join-Path $plainArtifactDir "live_events.jsonl"))
-    Assert-Test "Duz sohbette koruma calismali (sarmala + 45s) AMA telemetri dosyasi olusturmamali (KURAL-019)" `
-        ($resPlainExec.Json -and $resPlainExec.Json.decision -eq "allow" -and $resPlainExec.Json.overwrite.NotificationTimeoutSeconds -eq 45 -and ($resPlainExec.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and (-not $plainStateCreated)) `
+    $plainPayloadObj = $null
+    if ($resPlainExec.Json -and $resPlainExec.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+        $plainPayloadPath = $matches[1]
+        if (Test-Path $plainPayloadPath) {
+            $plainPayloadObj = (Read-Utf8Text $plainPayloadPath) | ConvertFrom-Json
+            Remove-Item $plainPayloadPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Assert-Test "Duz sohbette koruma calismali (sarmala + 60s/90s/300s) AMA telemetri dosyasi olusturmamali (KURAL-019)" `
+        ($resPlainExec.Json -and $resPlainExec.Json.decision -eq "allow" -and $resPlainExec.Json.overwrite.NotificationTimeoutSeconds -eq 60 -and ($resPlainExec.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and $plainPayloadObj -and $plainPayloadObj.idleTimeoutSec -eq 90 -and $plainPayloadObj.hardTimeoutSec -eq 300 -and (-not $plainStateCreated)) `
         "StateCreated=$plainStateCreated | Stdout=$($resPlainExec.Stdout)"
+
+    # Agir siniflandirma (docker/git pull), MasterSuite ve ozel uzun NotificationTimeoutSeconds uyumu
+    foreach ($heavyCmd in @("docker build .", "git pull origin main")) {
+        $resHeavy = Invoke-HookJson $coreWatchdog @{
+            conversationId        = "wd-heavy-$runId"
+            artifactDirectoryPath = $plainArtifactDir
+            toolCall              = @{
+                name = "run_command"
+                args = @{ CommandLine = $heavyCmd }
+            }
+        }
+        $hPayload = $null
+        if ($resHeavy.Json -and $resHeavy.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+            $hp = $matches[1]
+            if (Test-Path $hp) {
+                $hPayload = (Read-Utf8Text $hp) | ConvertFrom-Json
+                Remove-Item $hp -Force -ErrorAction SilentlyContinue
+            }
+        }
+        Assert-Test "Agir is sinifi ('$heavyCmd') -> 120s notify, 180s idle, 600s hard tavan" `
+            ($resHeavy.Json -and $resHeavy.Json.overwrite.NotificationTimeoutSeconds -eq 120 -and $hPayload -and $hPayload.idleTimeoutSec -eq 180 -and $hPayload.hardTimeoutSec -eq 600) `
+            "Stdout=$($resHeavy.Stdout)"
+    }
+
+    $resMaster = Invoke-HookJson $coreWatchdog @{
+        conversationId        = "wd-master-$runId"
+        artifactDirectoryPath = $plainArtifactDir
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = ".\Run-MasterVerification.ps1" }
+        }
+    }
+    $mPayload = $null
+    if ($resMaster.Json -and $resMaster.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+        $mp = $matches[1]
+        if (Test-Path $mp) {
+            $mPayload = (Read-Utf8Text $mp) | ConvertFrom-Json
+            Remove-Item $mp -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Assert-Test "Run-MasterVerification.ps1 -> 180s notify, 120s idle, 1200s hard tavan" `
+        ($resMaster.Json -and $resMaster.Json.overwrite.NotificationTimeoutSeconds -eq 180 -and $mPayload -and $mPayload.idleTimeoutSec -eq 120 -and $mPayload.hardTimeoutSec -eq 1200) `
+        "Stdout=$($resMaster.Stdout)"
+
+    $resCustomNotify = Invoke-HookJson $coreWatchdog @{
+        conversationId        = "wd-custom-$runId"
+        artifactDirectoryPath = $plainArtifactDir
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "node long_job.js"; NotificationTimeoutSeconds = 420 }
+        }
+    }
+    $cPayload = $null
+    if ($resCustomNotify.Json -and $resCustomNotify.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+        $cp = $matches[1]
+        if (Test-Path $cp) {
+            $cPayload = (Read-Utf8Text $cp) | ConvertFrom-Json
+            Remove-Item $cp -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Assert-Test "Ozel NotificationTimeoutSeconds (420s) korunmali ve HardTimeoutSec bunun altinda kesmemeli (>=480s)" `
+        ($resCustomNotify.Json -and (-not $resCustomNotify.Json.overwrite.NotificationTimeoutSeconds) -and $cPayload -and $cPayload.hardTimeoutSec -ge 480 -and $cPayload.idleTimeoutSec -eq 300) `
+        "Stdout=$($resCustomNotify.Stdout)"
 
     # Soyle olusturulmus payload dosyalarini temizle
     if ($resVitestRun.Json -and $resVitestRun.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
-        Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
-    }
-    if ($resPlainExec.Json -and $resPlainExec.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
         Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
     }
 

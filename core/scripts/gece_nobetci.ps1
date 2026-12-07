@@ -13,7 +13,7 @@ $env:GIT_TERMINAL_PROMPT = "0"
 $env:GCM_INTERACTIVE = "never"
 $env:PIP_NO_INPUT = "1"
 
-function Invoke-WatchdogPatrolCommand([string]$commandLine, [int]$idleSec = 60, [int]$hardSec = 180) {
+function Invoke-WatchdogPatrolCommand([string]$commandLine, [int]$idleSec = 180, [int]$hardSec = 600) {
     $wrapper = Join-Path $PSScriptRoot "invoke_with_timeout.ps1"
     if (-not (Test-Path $wrapper)) {
         $wrapper = Join-Path $HOME ".gemini\config\scripts\invoke_with_timeout.ps1"
@@ -58,18 +58,18 @@ $gitChangesCount = ($gitStatus | Measure-Object).Count
 $testSummary = "Test konfigürasyonu bulunamadı veya atlandı."
 if (Test-Path (Join-Path $WorkspaceRoot "package.json")) {
     Write-Host "📦 npm test koşturuluyor (CI=true & Timeout Zırhlı)..." -ForegroundColor Yellow
-    $resTest = Invoke-WatchdogPatrolCommand "npm test -- --bail" -idleSec 60 -hardSec 180
+    $resTest = Invoke-WatchdogPatrolCommand "npm test -- --bail" -idleSec 180 -hardSec 600
     $testSummary = if ($resTest.ExitCode -eq 0) { "✅ Tüm testler başarıyla geçti." } elseif ($resTest.ExitCode -eq 124) { "⏱️ Test komutu zaman aşımına uğrayıp watchdog tarafından kesildi (Exit 124)." } else { "❌ Test hatası tespit edildi!" }
 } elseif (Test-Path (Join-Path $WorkspaceRoot "pytest.ini") -or (Test-Path (Join-Path $WorkspaceRoot "tests"))) {
     Write-Host "🐍 pytest koşturuluyor (Timeout Zırhlı)..." -ForegroundColor Yellow
-    $resTest = Invoke-WatchdogPatrolCommand "pytest" -idleSec 60 -hardSec 180
+    $resTest = Invoke-WatchdogPatrolCommand "pytest" -idleSec 180 -hardSec 600
     $testSummary = if ($resTest.ExitCode -eq 0) { "✅ Tüm testler başarıyla geçti." } elseif ($resTest.ExitCode -eq 124) { "⏱️ Test komutu zaman aşımına uğrayıp watchdog tarafından kesildi (Exit 124)." } else { "❌ Test hatası tespit edildi!" }
 }
 
 # 3. Güvenlik Taraması
 $auditSummary = "Güvenlik açığı taraması temiz."
 if (Test-Path (Join-Path $WorkspaceRoot "package.json")) {
-    $resAudit = Invoke-WatchdogPatrolCommand "npm audit --audit-level=high" -idleSec 45 -hardSec 120
+    $resAudit = Invoke-WatchdogPatrolCommand "npm audit --audit-level=high" -idleSec 120 -hardSec 300
     if ($resAudit.ExitCode -eq 124) {
         $auditSummary = "⏱️ Güvenlik taraması zaman aşımına uğradı (Exit 124)."
     } elseif ($resAudit.ExitCode -ne 0) {

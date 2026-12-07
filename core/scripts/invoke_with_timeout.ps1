@@ -2,8 +2,8 @@
     [string]$PayloadFile = "",
     [string]$Command = "",
     [string]$Cwd = "",
-    [int]$IdleTimeoutSec = 45,
-    [int]$HardTimeoutSec = 180,
+    [int]$IdleTimeoutSec = 90,
+    [int]$HardTimeoutSec = 300,
     [int]$PollIntervalMs = 1000
 )
 
