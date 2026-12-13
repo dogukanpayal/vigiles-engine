@@ -10,7 +10,7 @@ $ErrorActionPreference = "Continue"
 
 $ws = Split-Path -Parent $PSScriptRoot
 $coreScripts = Join-Path $ws "core\scripts"
-$ensureScript = Join-Path $coreScripts "ensure_live_mission_control.ps1"
+$ensureScript = Join-Path $coreScripts "vigiles_session_hook.ps1"
 $sessionMgr = Join-Path $coreScripts "vigiles_session_manager.ps1"
 $mergeMgr = Join-Path $coreScripts "vigiles_merge_manager.ps1"
 

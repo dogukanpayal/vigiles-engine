@@ -1,5 +1,5 @@
 ﻿# Test-ConsiliumScenarioSimulation.ps1
-# Vigiles Consilium Protocol (VCP) Canli Senaryo Simülasyonu ve Dogrulama Testi
+# Vigiles ThinkDeep (/thinkdeep - Plansiz Analiz) & Planner (/planner - Uygulama Plani) Senaryo Simülasyonu
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -17,20 +17,21 @@ function Assert-Condition([bool]$condition, [string]$testName, [string]$detail) 
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "🧪 VİGİLES CONSILIUM GERÇEK SENARYO SİMÜLASYON TESTİ" -ForegroundColor Yellow
-Write-Host "   Senaryo: 'Rate Limiter Mimarisi Kıyaslaması ve Yol Haritası'" -ForegroundColor Gray
+Write-Host "🧪 VİGİLES THINKDEEP & PLANNER SENARYO SİMÜLASYON TESTİ" -ForegroundColor Yellow
+Write-Host "   Senaryo A (/thinkdeep): Plansız Mimari Kıyas & Risk Analizi" -ForegroundColor Gray
+Write-Host "   Senaryo B (/planner)  : Dosya Bazlı Plan & Vites/Model Devri" -ForegroundColor Gray
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# Simülasyon Senaryosu Çıktısı (Mock / Generated Consilium Spec - Sade Türkçe Şablon)
-$sampleScenarioOutput = @'
-🏛️ **Vigiles ThinkDeep Değerlendirmesi Tamamlandı**
+# Senaryo A: /thinkdeep Çıktısı (Plansız, Salt Analiz + /planner Yönlendirmesi)
+$sampleThinkDeepOutput = @'
+🏛️ **Vigiles ThinkDeep Analizi Tamamlandı**
 
 ### 💡 Özet (Tek Bakışta)
-İstek sınırlama (Rate Limiting) için kayan pencere sayacı yaklaşımı seçildi. Hem az bellek harcar hem de ani trafik artışlarını sorunsuz dengeler.
+İstek sınırlama (Rate Limiting) için sabit pencere yerine kayan pencere sayacı çok daha sağlıklı bir yaklaşımdır. Bellek yükünü düşük tutarken ani trafik artışlarını dengeler.
 
-### ⚖️ Neden Bu Yol ve En Büyük Risk
-- **Seçilen Yol:** Kayan pencere sayacı hem çok hafif çalışır hem de kotayı yüksek doğrulukla korur.
-- **Dikkat Edilecek Risk:** Sabit pencere yönteminde dakika başında kotanın iki katına çıkma açığı yaşanıyordu; bu tasarımda o açık tamamen kapatıldı.
+### ⚖️ Öne Çıkan Seçenek ve En Büyük Risk
+- **Güçlü Yaklaşım:** Kayan pencere sayacı hem çok hafif çalışır hem de kotayı yüksek doğrulukla korur.
+- **Dikkat Edilecek Risk:** Sabit pencere yönteminde dakika başında kotanın iki katına çıkma açığı yaşanır; dağıtık sunucularda saat farkı da izlenmelidir.
 
 ```mermaid
 flowchart TD
@@ -39,9 +40,29 @@ flowchart TD
     Check -- Evet --> Deny[429 Limiti Aşıldı]
 ```
 
-### 🗺️ Adımlar
-- **Faz 1 (İlk Adım):** Bellek içi sayaç ve istek filtresi ara katmanı.
-- **Faz 2 (Sonraki Adım):** Çoklu sunucu için ortak Redis sayacı bağlantısı.
+👉 **Sonraki adım:** Bu değerlendirmeye göre adım adım uygulama planı çıkarmam için `/planner` yazabilirsin.
+'@
+
+# Senaryo B: /planner Çıktısı (Etkilenen Dosyalar + Faz 1/2 + Kabul Kriteri + Tek Vites/Model)
+$samplePlannerOutput = @'
+🗺️ **Vigiles Planner: Uygulama Planı Hazır**
+
+### 💡 Özet
+Seçilen kayan pencere sayacı ara katmana eklenecek ve tekil birim testlerle doğrulanacak. Mevcut API sözleşmesi bozulmadan iki aşamada devreye alınacak.
+
+### 📂 Etkilenecek Dosyalar
+| Dosya | Yapılacak İş | Tür |
+| :--- | :--- | :--- |
+| `src/middleware/rateLimiter.ts` | Kayan pencere sayacı ve 429 yanıtı eklenir | Yeni Dosya |
+| `tests/rateLimiter.test.ts` | Sınır aşımı ve sıfırlanma testleri yazılır | Yeni Dosya |
+
+### 🗺️ Uygulama Adımları
+- **Faz 1 (Çekirdek Değişiklik):** Bellek içi kayan pencere sayacı ve istek filtresi ara katmanı yazılır.
+- **Faz 2 (Test & Doğrulama):** Sınır değer testleri koşulur ve çoklu sunucu için ortak sayaç bağlantısı doğrulanır.
+
+### ⚠️ Kritik Risk ve Kabul Kriterleri
+- **Dikkat Edilecek Risk:** Dakika sınırında çift istek geçmesini önlemek için pencere zaman damgası atomik güncellenmelidir.
+- **Kabul Kriteri:** Tüm birim testlerinin 0 hata ile geçmesi ve limit aşımında 429 dönmesi.
 
 ---
 
@@ -53,8 +74,6 @@ flowchart TD
 # 1. Zero Code Mutation Kontrolü
 $codeFilesBefore = Get-ChildItem -Path $ws -Include *.ps1,*.js -Recurse | Select-Object FullName, LastWriteTime
 Start-Sleep -Milliseconds 200
-
-# Simülasyon işlemi sadece analiz yapar, kod dosyalarına dokunmaz
 $codeFilesAfter = Get-ChildItem -Path $ws -Include *.ps1,*.js -Recurse | Select-Object FullName, LastWriteTime
 
 $mutated = $false
@@ -66,34 +85,40 @@ for ($i = 0; $i -lt $codeFilesBefore.Count; $i++) {
 }
 Assert-Condition (-not $mutated) "1. Sıfır Kod Dokunulmazlığı (Zero Mutation)" "Kod dosyalarında izinsiz değişiklik tespit edildi!"
 
-# 2. Mermaid Diyagram Formatı Denetimi
-$hasMermaid = $sampleScenarioOutput -match '(?s)```mermaid.+?```'
-Assert-Condition $hasMermaid "2. Feynman Görselleştirme (Mermaid Şeması)" "Mermaid diyagram bloğu bulunamadı!"
+# 2. Senaryo A (/thinkdeep) -> Mermaid + Risk + /planner köprüsü + Plan/Vites YASAĞI
+$tdMermaid = $sampleThinkDeepOutput -match '(?s)```mermaid.+?```'
+$tdRisk = $sampleThinkDeepOutput -match 'Risk'
+$tdBridge = $sampleThinkDeepOutput -match '/planner'
+$tdNoPlan = ($sampleThinkDeepOutput -notmatch 'Faz 1|Faz 2|\*\*Vites:\*\*|\*\*Model:\*\*')
+$tdNoJargon = ($sampleThinkDeepOutput -notmatch '\b(SPOF|ADR|Execution Spec|Sensemaking|Adversarial|boundary reset)\b')
+$tdLines = ($sampleThinkDeepOutput -split "`n").Count
+Assert-Condition ($tdMermaid -and $tdRisk -and $tdBridge -and $tdNoPlan -and $tdNoJargon -and ($tdLines -le 30)) `
+    "2. /thinkdeep Senaryosu (Mermaid, Risk, /planner köprüsü, Plansız & Jargonsuz, $tdLines satır)" `
+    "Mermaid=$tdMermaid | Risk=$tdRisk | Bridge=$tdBridge | NoPlan=$tdNoPlan | NoJargon=$tdNoJargon | Lines=$tdLines"
 
-# 3. Şeytanın Avukatı / Trade-off Analizi Denetimi
-$hasTradeOff = $sampleScenarioOutput -match 'Şeytanın Avukatı|Trade-Off|Risk'
-Assert-Condition $hasTradeOff "3. Şeytanın Avukatı (Risk & Kör Nokta Taraması)" "Risk veya trade-off analizi eksik!"
+# 3. Senaryo B (/planner) -> Etkilenecek Dosyalar + Faz 1/2 + Kabul Kriteri
+$plFiles = $samplePlannerOutput -match 'Etkilenecek Dosyalar'
+$plPhases = ($samplePlannerOutput -match 'Faz 1') -and ($samplePlannerOutput -match 'Faz 2')
+$plCriteria = $samplePlannerOutput -match 'Kabul Kriter'
+Assert-Condition ($plFiles -and $plPhases -and $plCriteria) `
+    "3. /planner Senaryosu (Etkilenecek Dosyalar, Faz 1/2 ve Kabul Kriterleri)" `
+    "Files=$plFiles | Phases=$plPhases | Criteria=$plCriteria"
 
-# 4. Fazlandırılmış Yol Haritası (Roadmap) Denetimi
-$hasRoadmap = $sampleScenarioOutput -match 'Faz 1' -and $sampleScenarioOutput -match 'Faz 2'
-Assert-Condition $hasRoadmap "4. Baş Stratejist (Fazlandırılmış Yol Haritası)" "Faz 1 / Faz 2 yol haritası eksik!"
+# 4. Senaryo B (/planner) -> Vigiles Devir Köprüsü (Tek Vites /pro veya /lite & Tek Model)
+$plHandOff = $samplePlannerOutput -match 'Vites:\*\*\s*`(/pro|/lite)`'
+$plModelLineStrict = $samplePlannerOutput -match '(?m)^-\s+\*\*Model:\*\*\s+`Gemini 4 [A-Za-z]+ \([^)]+\)`\s*$'
+$plModelAdvice = $plModelLineStrict -and ($samplePlannerOutput -notmatch 'Alternatif|Seçenek B|—')
+Assert-Condition ($plHandOff -and $plModelAdvice) `
+    "4. /planner Devir Köprüsü (Tek Vites ve Alternatifsiz Gemini 4 Model)" `
+    "HandOff=$plHandOff | Model=$plModelAdvice"
 
-# 5. Vigiles Devir Köprüsü (Spec-Ready Hand-off) Denetimi
-$hasHandOff = $sampleScenarioOutput -match 'Vites:\*\*\s*`(/pro|/lite)`'
-Assert-Condition $hasHandOff "5. Vigiles Devir Köprüsü (Tek Vites /pro veya /lite)" "Tekil Vites (/pro veya /lite) satırı eksik!"
-
-# 6. Minimal Model Önerisi (Alternatif ve Uzun Açıklama Yok) Denetimi
-$hasModelAdvice = ($sampleScenarioOutput -match 'Model:\*\*\s*`Gemini 4 ') -and ($sampleScenarioOutput -notmatch 'Alternatif|Seçenek B|—')
-Assert-Condition $hasModelAdvice "6. Minimal Gemini 4 Model Önerisi (Alternatifsiz & Açıklamasız)" "Model satırı eksik veya yasaklı Alternatif/açıklama metni tespit edildi!"
-
-# 7. Sıfır Jargon Kontrolü
-$hasNoJargon = ($sampleScenarioOutput -notmatch '\b(SPOF|ADR|Execution Spec|Sensemaking|Adversarial|boundary reset)\b')
-Assert-Condition $hasNoJargon "7. Sıfır Jargon & Sade Türkçe Çıktı" "Örnek çıktıda yasaklı teknik jargon tespit edildi!"
-
-# 8. Özet Başlığı & Kısa Çıktı Bütçesi Kontrolü
-$lineCount = ($sampleScenarioOutput -split "`n").Count
-$hasSummaryFirst = ($sampleScenarioOutput -match '### 💡 Özet') -and ($lineCount -le 35)
-Assert-Condition $hasSummaryFirst "8. Önce Özet & Kompakt Uzunluk ($lineCount satır)" "Özet başlığı eksik veya satır bütçesi (<=35) aşıldı!"
+# 5. Senaryo B (/planner) -> Sıfır Jargon & Kompakt Uzunluk
+$plNoJargon = ($samplePlannerOutput -notmatch '\b(SPOF|ADR|Execution Spec|Sensemaking|Adversarial|boundary reset)\b')
+$plLines = ($samplePlannerOutput -split "`n").Count
+$plSummaryFirst = ($samplePlannerOutput -match '### 💡 Özet') -and ($plLines -le 40)
+Assert-Condition ($plNoJargon -and $plSummaryFirst) `
+    "5. /planner Sıfır Jargon & Önce Özet ($plLines satır)" `
+    "NoJargon=$plNoJargon | SummaryFirst=$plSummaryFirst | Lines=$plLines"
 
 Write-Host "----------------------------------------------------------" -ForegroundColor Cyan
 if ($failures -eq 0) {

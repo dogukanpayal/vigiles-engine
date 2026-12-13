@@ -48,21 +48,15 @@
 * [KURAL-005]: Cüzdan bakiyelerinde kesin tavan sınırı uygulanmalı; negatif harcama ve aşım girişimleri kilit altında reddedilmelidir.
 * [KURAL-006]: OTP/2FA kodları kriptografik rastgele üretilmeli, doğrulandığında anında imha edilmeli ve 3 hatalı denemede brute-force koruması devreye girmelidir.
 * [KURAL-007]: Sıfır Otomatik Git (Zero Auto-Git): Ajanlar kendi inisiyatifiyle `git add`/`commit`/`push` yapamaz; dağıtım yalnızca `/pushprep` -> `/push` akışıyla yürütülür (`core/skills/push/SKILL.md`).
-* [KURAL-008]: On-Demand `/live` İzolasyonu: Port 9999 SSE ve `live_mission_control.html` yan paneli yalnızca açık `/live` komutunda `ensure_live_mission_control.ps1` tarafından başlatılır (`core/skills/live/SKILL.md`).
-* [KURAL-009]: Hızlı Yanıt Prensibi (Zero-Tool Fast Response): Kancalarca hazırlanan `/live` gibi komutlarda gereksiz disk taraması yapılmadan anında (< 2s) yanıt verilir.
-* [KURAL-010]: Canlı Telemetri Akışı: Mimari aşamalar (Mimar -> Testçi -> Kaos -> Hafıza) canlı SSE telemetrisi olarak kesintisiz yansıtılır.
+* [KURAL-009]: Hızlı Yanıt Prensibi (Zero-Tool Fast Response): Kancalar veya yerleşik betiklerce hazırlanan işlemlerde gereksiz disk taraması yapılmadan anında (< 2s) yanıt verilir.
 * [KURAL-012]: UTF-8 BOM & Mojibake Koruması: Tüm `.ps1` betikleri `UTF-8 BOM (EF BB BF)` ile kaydedilir; arayüzde Türkçe karakter onarımı zorunludur (detay: `core/scripts/AGENTS.md`, `core/templates/AGENTS.md`).
-* [KURAL-013]: Çoklu Oturum Telemetri İzolasyonu: Tüm telemetri olayları `conversationId` ile etiketlenir ve istemciler `?cid=` kanalıyla izole edilir (cross-talk yasağı).
-* [KURAL-014]: Çift Vitesli Mimari: Büyük/mimari işler için 19 elemanlı `/pro`, küçük cerrahi işler için 0-subagent `/lite` kullanılır; Zero-Leak ve Zero Auto-Git ikisinde de zorunludur.
-* [KURAL-015]: Sınırsız Dinamik İşçi Ağacı: Aktif alt ajanlar HUD'da üst limit olmadan dinamik alt ağaç olarak gösterilir ve iş bitince gizlenir.
-* [KURAL-016]: Tefekkür ve Sıfır Kod Dokunulmazlığı: `/think` ve `/thinkdeep` modlarında dosya yazma/düzenleme `think-readonly-guard` ile kesin olarak engellenir.
-* [KURAL-017]: Akıllı Rol Dağıtımı: Salt-okunur depo/dosya keşifleri `node-architect`, `KURALLAR.md`/`AGENTS.md` yazımları `node-memory`, gerçek git dağıtımı `node-pr` düğümünü yakar (`core/scripts/sentinel_guard.ps1`).
-* [KURAL-018]: Yardımcı ve Standby Elemanlar İzolasyonu: 14, 17, 18, 19 numaralı yardımcı birimler HUD'da `#auxiliary-section` altında uyur ve yalnızca tetiklendiğinde canlanır.
-* [KURAL-019]: Çift Bayraklı İzolasyon: `.vigiles_active` güvenlik/yerel kaydı, `.live_active` canlı yayını açar; normal sohbetlerde kancalar sıfır telemetri ile `exit 0` döner.
-* [KURAL-020]: Resmi Sohbet İsimleri Aynası: Başlık ve proje bilgisi Antigravity `conversation_summaries.db` veritabanından `agy-node.cmd` ile salt-okunur okunur.
+* [KURAL-014]: Çift Vitesli Mimari: Büyük/mimari işler için otonom `/pro`, küçük cerrahi işler için 0-subagent `/lite` kullanılır; Zero-Leak ve Zero Auto-Git ikisinde de zorunludur.
+* [KURAL-016]: Tefekkür, Planlama ve Sıfır Kod Dokunulmazlığı: `/think`, `/thinkdeep` ve `/planner` modlarında dosya yazma/düzenleme `think-readonly-guard` ile kesin olarak engellenir.
+* [KURAL-019]: Oturum Bayrak İzolasyonu: Yalnızca `/pro` ve `/lite` oturumlarında `.vigiles_active` bayrağıyla güvenlik kalkanı ve oturum kaydı açılır; normal sohbetlerde kancalar sıfır müdahale ile `exit 0` döner.
+* [KURAL-020]: Resmi Sohbet İsimleri Aynası: Sohbet başlığı ve alt ajan kimliği Antigravity `conversation_summaries.db` veritabanından `agy-node.cmd` ile salt-okunur okunur (`session_file_ledger.ps1` & `chat_diff_viewer.ps1`).
 * [KURAL-021]: Tek Kaynak Mimari & Taşınabilir Kurulum: Şablonlar yalnızca `core/templates/` altında tutulur; yollar `$HOME`/`$PSScriptRoot` ile çözülür ve `install.ps1` kullanıcı kancalarını ezmeden birleştirir (`core/templates/AGENTS.md`).
 * [KURAL-022]: Seçici Git PushPrep & Zero-Leak: `/pushprep`, `/pushremove`, `/pushadd` ve `/push` manifestosunda `Stage == Manifesto` ve `.env`/secret engeli zorunludur (`core/skills/pushprep/SKILL.md`).
-* [KURAL-023]: Anti-Slop Tasarım Sözleşmesi: UI görevlerinde `design` skill'i ile `DESIGN.md` hazırlanır ve HUD'da `node-figma` yanar; `/pro` büyük UI işlerinde `design-critic.md` onayı olmadan Yargıç mühür basamaz (`core/skills/design/SKILL.md`).
+* [KURAL-023]: Anti-Slop Tasarım Sözleşmesi: UI görevlerinde `design` skill'i ile `DESIGN.md` hazırlanır; `/pro` büyük UI işlerinde `design-critic.md` onayı olmadan Yargıç mühür basamaz (`core/skills/design/SKILL.md`).
 * [KURAL-024]: Evrensel Sıkışan Komut Kalkanı: `command_watchdog.ps1` watch-mode/REPL komutlarını reddeder, eksik timeout'ları doldurur ve donan süreç ağaçlarını `taskkill /T /F` ile keser (`core/scripts/AGENTS.md`).
 * [KURAL-025]: Hibrit Paralel Worktree İzolasyonu: `DURUM.md` `<artifactDirectoryPath>` içinde tutulur; eşzamanlı 2.+ `/pro` otomatik `.worktrees/pro-<id>` açar ve `/merge` ile `KURALLAR.md` akıllı numaralandırılarak birleştirilir (`core/skills/merge/SKILL.md`).
 * [KURAL-026]: Çoklu Sohbet Dosya Zimmeti: `session_file_ledger.ps1` değişiklikleri `file_ledger.json` defterine işler; başka sohbete ait dosyalar `LOCKED_OTHER_CHAT` olarak `/pushadd`'de bile kilitlenir.

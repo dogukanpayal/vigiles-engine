@@ -1,15 +1,15 @@
 # 🏛️ Vigiles Engine (Kurşungeçirmez 19 Elemanlı Otonom Yazılım Şirketi)
 ## Nihai Sistem Mimarisi ve Operasyonel El Kitabı (Master Handbook)
 
-> **Sürüm:** 2.0 (Canlı Telemetri & Çekirdek Kanca Entegreli)  
+> **Sürüm:** 3.0 (Çekirdek Kanca, Watchdog & Paralel Worktree Entegreli)  
 > **Durum:** ✅ ÜRETİME HAZIR (PRODUCTION-READY)  
-> **Mühendislik Vitesi:** 🚀 19 Elemanlı Otonom Fabrika  
+> **Mühendislik Vitesi:** 🚀 Otonom Yazılım Fabrikası  
 
 ---
 
 ## 📌 1. Sistemin Özeti ve Vizyonu
 
-Bu sistem, Google Antigravity'yi sıradan bir "kod tamamlama sohbet botu" olmaktan çıkarıp, **kendi kendine planlayan, yazan, test eden, stres saldırısı yapan, denetleyen, kalıcı hafızasına ders çıkaran ve canlı operasyon merkezinde gerçek zamanlı izlenebilen 19 elemanlı otonom bir yazılım şirketine** dönüştürmüştür.
+Bu sistem, Google Antigravity'yi sıradan bir "kod tamamlama sohbet botu" olmaktan çıkarıp, **kendi kendine planlayan, yazan, test eden, stres saldırısı yapan, denetleyen ve kalıcı hafızasına ders çıkaran otonom bir yazılım şirketine** dönüştürmüştür.
 
 ```mermaid
 flowchart TD
@@ -40,18 +40,18 @@ flowchart TD
         RD["15. RED DÖNGÜSÜ (Fix Loop)"]
     end
 
-    subgraph Hafiza ["5. HAFIZA & CANLI DENEYİM"]
+    subgraph Hafiza ["5. HAFIZA & TESLİMAT"]
         HU["14. HAFIZA UZMANI (KURALLAR.md)"]
-        CP["16. CANLI DENEME TAHTASI (Playground)"]
+        VR["16. GÖRSEL RAPOR (/rapor)"]
         GN["17. GECE NÖBETÇİSİ (03:00 Devriyesi)"]
-        CD["18. CANLI HATA DEDEKTİFİ (Sentry)"]
+        CD["18. HATA DEDEKTİFİ (Sentry)"]
         GP["19. GİT & PR FABRİKASI"]
     end
 
     U --> M --> K --> O --> W
     W --> TT --> KM --> BY
     BY -- "Ret (Defect)" --> RD --> W
-    BY -- "Onay (Approved)" --> HU & CP & GP
+    BY -- "Onay (Approved)" --> HU & VR & GP
 ```
 
 ---
@@ -60,7 +60,7 @@ flowchart TD
 
 | # | Eleman / Birim | Görevi ve Sorumluluğu | Tetiklenme Sinyali |
 | :-: | :--- | :--- | :--- |
-| **1** | **SİZ (Şirket Sahibi / Vibe Coder)** | Vizyonu belirler, nihai ürünü yan panelde interaktif dener. | Kullanıcı İstemi / Prompt |
+| **1** | **SİZ (Şirket Sahibi / Vibe Coder)** | Vizyonu belirler, çıktıyı ve görsel kanıtları inceler. | Kullanıcı İstemi / Prompt |
 | **2** | **BAŞ MİMAR (Lead Planner)** | Proje sözleşmesini ve kabul kriterlerini `DURUM.md`'ye çizer. | `write_file(DURUM.md)` |
 | **3** | **FİGMA TASARIM KÖPRÜSÜ** | Tasarım token'larını (HEX renkler, padding, tipografi) aktarır. | Figma MCP / Stil Kararları |
 | **4** | **KARAR SÜZGECİ (Gatekeeper)** | Tek yönlü (Tip 1) kritik mimari kararlarda interaktif pop-up açar. | `ask_question` aracı |
@@ -75,27 +75,20 @@ flowchart TD
 | **13** | **BAĞIMSIZ YARGIÇ** | Zero-Trust prensibiyle kabul kriterlerini ve test kanıtlarını inceler. | Mühürleme Aşaması (`DURUM.md`) |
 | **14** | **HAFIZA UZMANI** | Görevden öğrenilen dersleri `KURALLAR.md` anayasasına işler. | `edit_file(KURALLAR.md)` |
 | **15** | **RED DÖNGÜSÜ (Fix Loop)** | Yargıç reddederse açık kusur (defect) açıp işçiyi geri gönderir. | Yargıç Ret Kararı |
-| **16** | **CANLI DENEME TAHTASI** | İş bitince yan panelde çalışan canlı HTML simülatörü sunar. | `live_playground.html` |
+| **16** | **GÖRSEL RAPOR (`/rapor`)** | UI değişikliklerinde ekran görüntülü yerel HTML raporu üretir. | `visual_report_generator.ps1` |
 | **17** | **GECE NÖBETÇİSİ** | Gece 03:00'te uykuda refactoring ve güvenlik taraması yapar. | `gece_nobetci.ps1` / cron |
-| **18** | **CANLI HATA DEDEKTİFİ** | Canlı logları ve Sentry hatalarını TDD testine çevirir. | Sentry MCP / Log İzleyici |
+| **18** | **HATA DEDEKTİFİ** | Sentry MCP hatalarını TDD testine çevirir. | Sentry MCP |
 | **19** | **GİT & PUSH KONTROLÜ** | Sıfır otomatik push prensibi; iş bitince haber verir, `/push` ile GitHub'a aktarır. | `git_push_manager.ps1` |
 
 ---
 
-## 🛠️ 3. Canlı Telemetri ve Operasyon Altyapısı
+## 🛠️ 3. Çekirdek Kanca ve İzolasyon Altyapısı
 
-Sistem iki güçlü izleme kanalıyla donatılmıştır:
+Sistem oturum izolasyonu ve güvenliğini üç hafif çekirdek katmanıyla yürütür:
 
-### Kanal 1: Canlı Operasyon Merkezi (Mission Control)
-* **Web Arayüzü:** [http://localhost:9999/](http://localhost:9999/)
-* **Yerel Dosya:** [live_mission_control.html](file:///C:/Users/Dogukan/.gemini/antigravity/brain/f6dee0d7-3f60-474d-8a94-ce06e0039c63/live_mission_control.html)
-* **Teknoloji:** Server-Sent Events (SSE) + Antigravity Engine Lifecycle Hook (`PreToolUse`).
-* **Akıcı Olay Kuyruğu (Pacing Queue):** Ajan komutları hızlı çalıştırsa bile arayüz her elemanı ekranda **en az 1.2 saniye** odaklayarak sinematik bir akış sunar. Pop-up çıktığında ise kullanıcı yanıt verene kadar kilitlenir.
-
-### Kanal 2: Canlı Deneme Tahtası (Live Playground)
-* **Web Arayüzü:** [http://localhost:9999/playground](http://localhost:9999/playground)
-* **Yerel Dosya:** [live_playground.html](file:///C:/Users/Dogukan/.gemini/antigravity/brain/f6dee0d7-3f60-474d-8a94-ce06e0039c63/live_playground.html)
-* **Özellik:** Tamamlanan her servisi (Auth, Kupon, Cüzdan, 2FA/OTP) tarayıcınızda canlı deneyebileceğiniz, hata durumlarını ve Kaos saldırılarını tek tıkla test edebileceğiniz interaktif sandbox.
+* **Oturum & Worktree Kancası (`vigiles_session_hook.ps1`):** Yalnızca `/pro` ve `/lite` komutlarında `.vigiles_active` bayrağını koyar ve paralel çalışmada izole Git worktree açar.
+* **Güvenlik Muhafızı (`sentinel_guard.ps1`):** `.env`, açık API anahtarları, şişkin paketler ve paralel worktree dışı yazımları engeller.
+* **Komut Bekçisi (`command_watchdog.ps1`):** Watch-mode ve interaktif terminal tuzaklarını engeller, donan süreç ağaçlarını keser.
 
 ---
 
@@ -103,33 +96,33 @@ Sistem iki güçlü izleme kanalıyla donatılmıştır:
 
 ```text
 ~/.gemini/config/                              <-- KÜRESEL SİSTEM MERKEZİ
-├── hooks.json                                 # Sentinel Guard & Telemetri Kancası
+├── hooks.json                                 # Sentinel, Session, Watchdog, Ledger & Readonly Kancaları
 ├── scripts/
-│   ├── sentinel_guard.ps1                     # Zero-Leak & Anti-Bloat + Canlı Telemetri
-│   ├── think_readonly_guard.ps1               # /think & /thinkdeep Salt-Okunur Kanca
-│   ├── telemetry_server.ps1                   # Port 9999 SSE Dağıtım Sunucusu
-│   ├── git_pr_manager.ps1                     # Feature Branch & PR Üretici
+│   ├── vigiles_session_hook.ps1               # /pro & /lite Oturum ve Worktree Başlatıcısı
+│   ├── sentinel_guard.ps1                     # Zero-Leak, Anti-Bloat & Worktree Yol Kalkanı
+│   ├── command_watchdog.ps1                   # Evrensel Sıkışan Komut Önleyici
+│   ├── think_readonly_guard.ps1               # /think, /thinkdeep & /planner Salt-Okunur Kanca
+│   ├── session_file_ledger.ps1                # Çoklu Sohbet Dosya Zimmeti
+│   ├── git_push_manager.ps1                   # Seçici /pushprep -> /push Dağıtım Yöneticisi
 │   └── gece_nobetci.ps1                       # 03:00 Gece Nöbetçisi Denetçisi
 ├── templates/
-│   ├── DURUM.template.md                      # Canlı Şantiye Defteri Şablonu
+│   ├── DURUM.template.md                      # Şantiye Defteri Şablonu
 │   ├── KURALLAR.template.md                   # Şirket Anayasası Şablonu
-│   ├── live_mission_control.html              # Canlı Operasyon Merkezi HUD (Tek Kaynak)
-│   ├── live_mission_control_light.html        # Vigiles Light (/lite) HUD Şablonu
-│   ├── live_playground.html                   # Canlı Deneme Tahtası (Genel Amaçlı Sandbox)
+│   ├── visual_report.template.html            # Offline Görsel Değişiklik Raporu Şablonu
+│   ├── gitignore_profiles.json                # Teknoloji Bazlı .gitignore Profilleri
 │   └── mcp_bridges.json                       # MCP Köprüleri
 └── skills/
-    ├── pro/                                   # 19 Elemanlı Global Vigiles Yeteneği & Rol Kartları
-    ├── think/ & thinkdeep/                    # Hızlı Düşünce (/think) & Consilium (/thinkdeep)
+    ├── pro/                                   # Otonom Vigiles Yeteneği & Rol Kartları
+    ├── think/, thinkdeep/ & planner/          # Hızlı Düşünce (/think), Consilium (/thinkdeep) & Planlayıcı (/planner)
     ├── lite/ & vigiles-light/                 # Vigiles Light (/lite) Cerrahi Müdahale Protokolü
-    ├── live/                                  # Canlı Operasyon Merkezi (/live)
-    └── push/                                  # Güvenli Manuel Git Pipeline (/push)
+    └── push/, merge/, chatdiff/, rapor/, gitignore/
 
 Workspace (Proje Kök Dizini)
 ├── DURUM.md                                   # Canlı Şantiye Defteri (Son durum & karne)
-├── KURALLAR.md                                # Şirket Anayasası (KURAL-001 - KURAL-021)
-├── tests/                                     # 18 Paket Sistem, İzolasyon, Senaryo & Kaos Testleri
+├── KURALLAR.md                                # Şirket Anayasası (KURAL-001 - KURAL-029)
+├── tests/                                     # 14 Paket Sistem, İzolasyon & Kaos Testleri
 ├── install.ps1                                # Taşınabilir & Hook-Merge Destekli Kurulum Betiği
-└── Run-MasterVerification.ps1                 # Konsolide 18/18 Sistem Doğrulayıcı
+└── Run-MasterVerification.ps1                 # Konsolide 14/14 Sistem Doğrulayıcı
 ```
 
 ---
@@ -142,10 +135,10 @@ Sistemi gelecekteki herhangi bir projenizde devreye almak için:
    Sohbete doğrudan `/pro` yazın veya *"Vigiles modunu başlat"* deyin.
 2. **Otomatik Kurulum:**  
    Baş Mimar projede `DURUM.md` ve `KURALLAR.md` dosyalarını otomatik olarak açar.
-3. **Canlı İzleme (İsteğe Bağlı `/live`):**  
-   Takip ekranını açmak istediğinizde sohbette `/live` komutunu çalıştırın; ardından Antigravity yan panelinden veya [http://localhost:9999/](http://localhost:9999/) adresinden izleyin. (`/pro` ve `/lite` otomatik olarak takip ekranını açmaz; adımları sessizce yerel olarak kaydeder.)
+3. **Görsel Rapor & Güvenli Dağıtım:**
+   UI değişiklikleri sonrasında `/rapor` ile yerel görsel özet üretebilir, ardından `/pushprep` -> `/push` veya `/merge` ile değişiklikleri kontrollü biçimde teslim alabilirsiniz.
 4. **Vizyonu Verin:**  
-   Şirket Sahibi olarak vizyonunuzu söyleyin; 19 elemanlı fabrika planlama, TDD, güvenlik kontrolü, kaos testi, yargıç onayı ve canlı arayüz teslimatını otonom olarak yönetsin!
+   Şirket Sahibi olarak vizyonunuzu söyleyin; fabrika planlama, TDD, güvenlik kontrolü, kaos testi ve yargıç onayını otonom olarak yönetsin!
 
 ---
 

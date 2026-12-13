@@ -10,7 +10,7 @@ $ErrorActionPreference = "Continue"
 
 $ws = Split-Path -Parent $PSScriptRoot
 $coreScripts = Join-Path $ws "core\scripts"
-$ensureScript = Join-Path $coreScripts "ensure_live_mission_control.ps1"
+$ensureScript = Join-Path $coreScripts "vigiles_session_hook.ps1"
 $sentinelScript = Join-Path $coreScripts "sentinel_guard.ps1"
 $stopScript = Join-Path $coreScripts "on_mission_complete.ps1"
 $sessionMgr = Join-Path $coreScripts "vigiles_session_manager.ps1"
@@ -97,9 +97,7 @@ $artProjB = Join-Path $tempBase "art_projB"
 New-Item -ItemType Directory -Path $tempCfg, $art1, $art2, $art3, $artProjB -Force | Out-Null
 
 $prevCfg = $env:VIGILES_CONFIG_DIR
-$prevPort = $env:VIGILES_TELEMETRY_PORT
 $env:VIGILES_CONFIG_DIR = $tempCfg
-$env:VIGILES_TELEMETRY_PORT = "19989"
 
 try {
     # TEST 1: UTF-8 BOM & Dosya Varligi
@@ -314,7 +312,6 @@ try {
     Assert-Test "Beklenmeyen Test Hatasi Olmamali" $false $_.Exception.Message
 } finally {
     $env:VIGILES_CONFIG_DIR = $prevCfg
-    $env:VIGILES_TELEMETRY_PORT = $prevPort
     Remove-Item -Path $tempBase -Recurse -Force -ErrorAction SilentlyContinue
 }
 

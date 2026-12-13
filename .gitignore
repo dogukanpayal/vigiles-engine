@@ -19,11 +19,7 @@ Desktop.ini
 scratch/
 .system_generated/
 
-# Vigiles Engine runtime telemetry & temporary outputs
-live_state.json
-live_state.js
-live_events.jsonl
-active_workers.json
+# Vigiles Engine runtime outputs
 SABAH_RAPORU.md
 
 # Vigiles Visual Reports (Never commit/push)

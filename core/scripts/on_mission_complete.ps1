@@ -9,14 +9,12 @@ $rawInput = [Console]::In.ReadToEnd()
 $artifactDir = ""
 $conversationId = ""
 
-$wsName = "Antigravity Workspace"
 if (-not [string]::IsNullOrWhiteSpace($rawInput)) {
     $rawInput = $rawInput.Trim().Trim([char]65279)
     try {
         $payload = $rawInput | ConvertFrom-Json
         if ($payload.artifactDirectoryPath) { $artifactDir = $payload.artifactDirectoryPath }
         if ($payload.conversationId) { $conversationId = $payload.conversationId }
-        if ($payload.workspacePaths -and $payload.workspacePaths.Count -gt 0) { $wsName = Split-Path $payload.workspacePaths[0] -Leaf }
     } catch {}
 }
 
@@ -24,27 +22,14 @@ if ([string]::IsNullOrWhiteSpace($artifactDir) -and -not [string]::IsNullOrWhite
     $artifactDir = Join-Path $HOME ".gemini\antigravity\brain\$conversationId"
 }
 
-$telemetryPort = 9999
-if ($env:VIGILES_TELEMETRY_PORT -match '^\d+$') {
-    $parsedPort = [int]$env:VIGILES_TELEMETRY_PORT
-    if ($parsedPort -ge 1024 -and $parsedPort -le 65535) {
-        $telemetryPort = $parsedPort
-    }
-}
-
-# Vigiles İzolasyon Kontrolü:
-# Bu oturumda /pro, /lite veya /live komutu çalıştırılmamışsa (artifact dizininde .vigiles_active yoksa)
-# kanca hiçbir işlem yapmadan ve telemetri yayınlamadan anında çıkar.
+# Vigiles Izolasyon Kontrolu:
+# Bu oturumda /pro veya /lite komutu calistirilmamissa (artifact dizininde .vigiles_active yoksa)
+# kanca hicbir islem yapmadan aninda cikar.
 $isVigilesActive = $false
-$isLiveActive = $false
 if (-not [string]::IsNullOrWhiteSpace($artifactDir) -and (Test-Path $artifactDir)) {
     $markerFile = Join-Path $artifactDir ".vigiles_active"
     if (Test-Path $markerFile) {
         $isVigilesActive = $true
-    }
-    $liveMarkerFile = Join-Path $artifactDir ".live_active"
-    if (Test-Path $liveMarkerFile) {
-        $isLiveActive = $true
     }
 }
 
@@ -94,7 +79,7 @@ if (-not [string]::IsNullOrWhiteSpace($artifactDir)) {
     }
 }
 
-# Watchdog gecici dosya supurmesi (Yalnizca 1 saatten eski yetim payload/exec artıkları; Port 9999 sunucusuna dokunulmaz)
+# Watchdog gecici dosya supurmesi (Yalnizca 1 saatten eski yetim payload/exec artıkları)
 try {
     $wdTempDir = Join-Path ([System.IO.Path]::GetTempPath()) "vigiles_watchdog"
     if (Test-Path $wdTempDir) {
@@ -104,92 +89,6 @@ try {
             Remove-Item -Force -ErrorAction SilentlyContinue
     }
 } catch {}
-
-# Görev Tamamlandı Durumu (1. SİZ - Şirket Sahibi / Vibe Coder)
-$time = (Get-Date).ToString("HH:mm:ss")
-$completionState = @{
-    conversationId = $conversationId
-    workspaceName  = $wsName
-    step          = 15
-    totalSteps    = 15
-    activeNode    = "node-user"
-    animClass     = "node-active-user"
-    status        = "TESLIM_EDILDI"
-    title         = "GÖREV TAMAMLANDI - KONTROL SİZDE"
-    sender        = "[1. SİZ (Şirket Sahibi / Vibe Coder)]"
-    message       = "Tüm işlemler tamamlandı ve çıktı teslim edildi. Sistem kontrolü sizde."
-    desc          = "19 elemanlı otonom fabrika görevini tamamladı. Proje Şirket Sahibine teslim edildi."
-    timestamp     = $time
-    badge         = @{
-        id    = "badge-user"
-        text  = "Teslim Alındı / Hazır"
-        class = "bg-emerald-500/20 text-emerald-400 border-emerald-500/40 font-bold"
-    }
-    highlightPath = $null
-    stats         = @{
-        testsPassed    = 8
-        testsFailed    = 0
-        defectsOpen    = 0
-        secretsBlocked = 0
-        bloatBlocked   = 0
-    }
-}
-
-$completionState["workerCount"] = 0
-$completionState["workers"] = @()
-if (-not [string]::IsNullOrWhiteSpace($artifactDir)) {
-    $workersFile = Join-Path $artifactDir "active_workers.json"
-    if (Test-Path $workersFile) {
-        Remove-Item $workersFile -Force -ErrorAction SilentlyContinue
-    }
-}
-
-$stateJson = $completionState | ConvertTo-Json -Depth 6 -Compress
-
-if (-not [string]::IsNullOrWhiteSpace($artifactDir) -and (Test-Path $artifactDir)) {
-    try {
-        # 1. live_state.json
-        $jsonPath = Join-Path $artifactDir "live_state.json"
-        [System.IO.File]::WriteAllText($jsonPath, $stateJson, [System.Text.Encoding]::UTF8)
-
-        # 2. live_state.js (Zero-CORS fallback)
-        $jsContent = "// Antigravity Canli Telemetri Kancasi`nwindow.__ANTIGRAVITY_STATE__ = $stateJson;`nif (typeof window.onAntigravityStateUpdate === 'function') { window.onAntigravityStateUpdate(window.__ANTIGRAVITY_STATE__); }"
-        $jsPath = Join-Path $artifactDir "live_state.js"
-        [System.IO.File]::WriteAllText($jsPath, $jsContent, [System.Text.Encoding]::UTF8)
-
-        # 3. live_events.jsonl
-        $logPath = Join-Path $artifactDir "live_events.jsonl"
-        $eventEntry = @{
-            timestamp = $time
-            sender    = "[1. SİZ (Şirket Sahibi / Vibe Coder)]"
-            title     = "GÖREV TAMAMLANDI - KONTROL SİZDE"
-            node      = "node-user"
-            tool      = "stop"
-        } | ConvertTo-Json -Compress
-        [System.IO.File]::AppendAllText($logPath, "$eventEntry`n", [System.Text.Encoding]::UTF8)
-    } catch {}
-}
-
-# 4. Port 9999 SSE Sunucusuna Bildir (Yalnizca /live aktifse)
-if ($isLiveActive) {
-    try {
-        $req = [System.Net.WebRequest]::Create("http://localhost:$telemetryPort/notify")
-        $req.Method = "POST"
-        $req.ContentType = "application/json; charset=utf-8"
-        if (-not [string]::IsNullOrWhiteSpace($conversationId)) {
-            $req.Headers.Add("X-Conversation-Id", $conversationId)
-        }
-        $req.ServicePoint.Expect100Continue = $false
-        $req.Timeout = 800
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($stateJson)
-        $req.ContentLength = $bytes.Length
-        $stream = $req.GetRequestStream()
-        $stream.Write($bytes, 0, $bytes.Length)
-        $stream.Dispose()
-        $resp = $req.GetResponse()
-        $resp.Dispose()
-    } catch {}
-}
 
 Write-Output "{}"
 exit 0

@@ -2,7 +2,7 @@
 *Bu kurallar yalnızca `tests/` altında test yazarken veya güncellerken yüklenir (`< 3 KB`).*
 
 ## 1. İzole Ortam & Sıfır Kirlilik
-- **Gerçek Konfigürasyonu Koru:** Testler kullanıcının gerçek `~/.gemini/config` dizinine veya canlı `9999` sunucu durumuna yazamaz; `$env:VIGILES_CONFIG_DIR` için geçici temp klasör ve alternatif test portu (örn. `19989`) kullanır.
+- **Gerçek Konfigürasyonu Koru:** Testler kullanıcının gerçek `~/.gemini/config` dizinine yazamaz; `$env:VIGILES_CONFIG_DIR` için geçici temp klasör kullanır.
 - **Kesin Temizlik:** Her test betiği oluşturduğu temp dizinleri, sahte git repolarını ve arka plan süreçlerini `finally` bloğunda temizler.
 
 ## 2. Sıkışmayan ve Deterministik Koşum

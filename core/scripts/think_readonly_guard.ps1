@@ -31,7 +31,8 @@ function Write-HookDeny([string]$reasonText) {
 }
 
 function Get-StateFilePath($payload) {
-    $stateDir = Join-Path $HOME ".gemini\config\state\think_readonly"
+    $cfgRoot = if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONFIG_DIR)) { $env:VIGILES_CONFIG_DIR } else { Join-Path $HOME ".gemini\config" }
+    $stateDir = Join-Path $cfgRoot "state\think_readonly"
     $key = ""
     if ($payload.conversationId) {
         $key = ($payload.conversationId -replace '[^a-zA-Z0-9\-_]', '_')
@@ -238,7 +239,7 @@ function Test-ReadOnlyCommand([string]$commandLine) {
     foreach ($node in $allNodes) {
         $nodeType = $node.GetType().Name
         if ($nodeType -in $blockedAstTypes) {
-            return @{ allowed = $false; reason = "Salt-okunur /think & /thinkdeep modunda dosya yonlendirme, atama veya metot cagrisi ($nodeType) engellendi." }
+            return @{ allowed = $false; reason = "Salt-okunur /think, /thinkdeep & /planner modunda dosya yonlendirme, atama veya metot cagrisi ($nodeType) engellendi." }
         }
     }
 
@@ -425,7 +426,7 @@ function Test-ReadOnlyCommand([string]$commandLine) {
             continue
         }
 
-        return @{ allowed = $false; reason = "Salt-okunur /think & /thinkdeep modunda bu komut ($rawCmdName) izin verilen arastirma listesinde degildir." }
+        return @{ allowed = $false; reason = "Salt-okunur /think, /thinkdeep & /planner modunda bu komut ($rawCmdName) izin verilen arastirma listesinde degildir." }
     }
 
     return @{ allowed = $true; reason = "" }
@@ -456,7 +457,7 @@ $userInput = if ($payload.lastUserInput) { [string]$payload.lastUserInput } else
 $stateFile = Get-StateFilePath $payload
 $activeMode = $null
 
-if ($userInput -match '^\s*/(thinkdeep|think|mind|sor)(\s|$)') {
+if ($userInput -match '^\s*/(thinkdeep|think|mind|sor|planner)(\s|$)') {
     $activeMode = $matches[1].ToLowerInvariant()
     if ($stateFile) {
         $stateDir = Split-Path $stateFile -Parent
@@ -514,19 +515,19 @@ $writeTools = @(
 )
 
 if ($toolName -in $writeTools) {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think & /thinkdeep]: Bu moddayken hi\u00e7bir dosya yazma, olu\u015fturma veya kod de\u011fi\u015ftirme i\u015flemi yap\u0131lamaz. T\u00fcm \u00e7\u0131kt\u0131lar\u0131 do\u011frudan sohbet i\u00e7inde sunun. Kod de\u011fi\u015fikli\u011fine ge\u00e7mek i\u00e7in /lite veya /pro komutunu kullan\u0131n.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Bu moddayken hi\u00e7bir dosya yazma, olu\u015fturma veya kod de\u011fi\u015ftirme i\u015flemi yap\u0131lamaz. T\u00fcm \u00e7\u0131kt\u0131lar\u0131 do\u011frudan sohbet i\u00e7inde sunun. Kod de\u011fi\u015fikli\u011fine ge\u00e7mek i\u00e7in /lite veya /pro komutunu kullan\u0131n.'
 }
 
 if ($toolName -eq "define_subagent") {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think & /thinkdeep]: Yeni alt ajan tan\u0131mlama (define_subagent) bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in yaln\u0131zca salt-okunur "research" veya "browser" alt ajan\u0131n\u0131 kullan\u0131n.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Yeni alt ajan tan\u0131mlama (define_subagent) bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in yaln\u0131zca salt-okunur "research" veya "browser" alt ajan\u0131n\u0131 kullan\u0131n.'
 }
 
 if ($toolName -eq "run_workflow") {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think & /thinkdeep]: Python workflow (run_workflow) dosya yazma riski nedeniyle bu modda engellenmi\u015ftir.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Python workflow (run_workflow) dosya yazma riski nedeniyle bu modda engellenmi\u015ftir.'
 }
 
 if ($toolName -eq "swarm") {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think & /thinkdeep]: Swarm ajanlar\u0131 kod yazabildi\u011fi i\u00e7in bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in "research" alt ajan\u0131n\u0131 kullan\u0131n.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Swarm ajanlar\u0131 kod yazabildi\u011fi i\u00e7in bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in "research" alt ajan\u0131n\u0131 kullan\u0131n.'
 }
 
 if ($toolName -eq "invoke_subagent") {
@@ -534,7 +535,7 @@ if ($toolName -eq "invoke_subagent") {
     if ($subType -in @("research", "browser")) {
         Write-HookAllow $hookEventName
     }
-    Write-HookDeny "[SALT-OKUNUR KORUMA - /think & /thinkdeep]: '$subType' t\u00fcr\u00fcndeki alt ajanlar yazma yetkisine sahip olabilece\u011fi i\u00e7in engellendi. Yaln\u0131zca salt-okunur 'research' veya 'browser' alt ajan\u0131na izin verilir."
+    Write-HookDeny "[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: '$subType' t\u00fcr\u00fcndeki alt ajanlar yazma yetkisine sahip olabilece\u011fi i\u00e7in engellendi. Yaln\u0131zca salt-okunur 'research' veya 'browser' alt ajan\u0131na izin verilir."
 }
 
 if ($toolName -eq "run_command") {
@@ -544,7 +545,7 @@ if ($toolName -eq "run_command") {
         Write-HookAllow $hookEventName
     }
     $detail = $check.reason
-    Write-HookDeny "[SALT-OKUNUR KORUMA - /think & /thinkdeep]: $detail Ara\u015ft\u0131rma i\u00e7in read_file, search_web veya salt-okunur komutlar\u0131 (rg, grep, Select-String, Get-ChildItem, Get-Content, git status/log/diff/show) kullan\u0131n."
+    Write-HookDeny "[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: $detail Ara\u015ft\u0131rma i\u00e7in read_file, search_web veya salt-okunur komutlar\u0131 (rg, grep, Select-String, Get-ChildItem, Get-Content, git status/log/diff/show) kullan\u0131n."
 }
 
 Write-HookAllow $hookEventName

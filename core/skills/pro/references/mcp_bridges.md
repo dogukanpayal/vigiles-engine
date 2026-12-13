@@ -16,11 +16,11 @@ Figma köprüsü aktif olduğunda:
 Figma bağlantısı veya Personal Access Token bulunmayan UI/Frontend projelerinde köprü **Yerel Tasarım Sözleşmesi** moduna geçer:
 * Baş Mimar, `design` skill'i ve `core/templates/DESIGN.template.md` şablonu doğrultusunda proje kökünde `DESIGN.md` dosyasının üretilmesini (veya mevcut `DESIGN.md`'nin okunmasını) planlar.
 * Üretilen `DESIGN.md` dosyası renk tokenlarını, tipografi çiftini, `4px/8px` boşluk ritmini, etkileşim durumlarını (`loading`, `empty`, `error`, `:focus-visible`) ve Anti-Slop kurallarını bağlayıcı sözleşme olarak içerir.
-* UI İşçileri stil ve bileşen üretiminde doğrudan `DESIGN.md` tokenlarını uygular; `DESIGN.md` adımları Canlı Operasyon Merkezi'nde `node-figma` üzerinden izlenir ve teslimatta `personas/design-critic.md` tarafından görsel olarak denetlenir.
+* UI İşçileri stil ve bileşen üretiminde doğrudan `DESIGN.md` tokenlarını uygular ve teslimatta `personas/design-critic.md` tarafından görsel olarak denetlenir.
 
 ---
 
-## 2. 🩺 Canlı Hata Dedektifi (Sentry Telemetri Can Simidi)
+## 2. 🩺 Hata Dedektifi (Sentry MCP Köprüsü)
 Sentry köprüsü aktif olduğunda:
 * Canlı ortama düşen bir JavaScript / Python hatası veya Unhandled Rejection anında yakalanır.
 * Hatanın satır numarası ve stack trace'i çekilerek otomatik bir fail eden test (TDD) yazılır.

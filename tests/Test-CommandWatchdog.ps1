@@ -233,7 +233,7 @@ try {
             args = @{ CommandLine = "node app.js" }
         }
     }
-    $plainStateCreated = (Test-Path (Join-Path $plainArtifactDir "live_state.json")) -or (Test-Path (Join-Path $plainArtifactDir "live_events.jsonl"))
+    $plainStateCreated = (Test-Path (Join-Path $plainArtifactDir "live_state.json")) -or (Test-Path (Join-Path $plainArtifactDir "live_events.jsonl")) -or (Test-Path (Join-Path $plainArtifactDir ".vigiles_active"))
     $plainPayloadObj = $null
     if ($resPlainExec.Json -and $resPlainExec.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
         $plainPayloadPath = $matches[1]
@@ -242,7 +242,7 @@ try {
             Remove-Item $plainPayloadPath -Force -ErrorAction SilentlyContinue
         }
     }
-    Assert-Test "Duz sohbette koruma calismali (sarmala + 60s/90s/300s) AMA telemetri dosyasi olusturmamali (KURAL-019)" `
+    Assert-Test "Duz sohbette koruma calismali (sarmala + 60s/90s/300s) AMA vigiles/telemetri dosyasi olusturmamali (KURAL-019)" `
         ($resPlainExec.Json -and $resPlainExec.Json.decision -eq "allow" -and $resPlainExec.Json.overwrite.NotificationTimeoutSeconds -eq 60 -and ($resPlainExec.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and $plainPayloadObj -and $plainPayloadObj.idleTimeoutSec -eq 90 -and $plainPayloadObj.hardTimeoutSec -eq 300 -and (-not $plainStateCreated)) `
         "StateCreated=$plainStateCreated | Stdout=$($resPlainExec.Stdout)"
 
@@ -327,7 +327,7 @@ try {
         ($resPreserve.Json -and $resPreserve.Json.decision -eq "allow" -and (-not $resPreserve.Json.overwrite)) `
         "Stdout=$($resPreserve.Stdout)"
 
-    # /thinkdeep modu uyumu
+    # /thinkdeep & /planner modu uyumu
     if (-not (Test-Path $thinkStateDir)) { New-Item -ItemType Directory -Path $thinkStateDir -Force | Out-Null }
     [System.IO.File]::WriteAllText($testThinkModeFile, "thinkdeep", [System.Text.Encoding]::UTF8)
     $resThink = Invoke-HookJson $coreWatchdog @{
@@ -342,6 +342,20 @@ try {
     Assert-Test "/thinkdeep oturumunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
         ($resThink.Json -and $resThink.Json.decision -eq "allow" -and (-not $resThink.Json.overwrite.CommandLine) -and ($resThink.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
         "Stdout=$($resThink.Stdout)"
+
+    [System.IO.File]::WriteAllText($testThinkModeFile, "planner", [System.Text.Encoding]::UTF8)
+    $resPlanner = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "/planner uygulama plani hazirla"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "git diff --stat" }
+        }
+    }
+    Assert-Test "/planner oturumunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
+        ($resPlanner.Json -and $resPlanner.Json.decision -eq "allow" -and (-not $resPlanner.Json.overwrite.CommandLine) -and ($resPlanner.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
+        "Stdout=$($resPlanner.Stdout)"
     Remove-Item $testThinkModeFile -Force -ErrorAction SilentlyContinue
 
     # --------------------------------------------------------------------------
@@ -403,43 +417,38 @@ try {
     # --------------------------------------------------------------------------
     Write-Host "`n[Grup 5: Kanca Sira Bagimsizligi & Ic Sistem Zirhlari]" -ForegroundColor Yellow
 
-    $roleChecks = @(
-        @{ Cmd = "npm test"; ExpectedNode = "node-tester"; ExpectedStep = 5 },
-        @{ Cmd = "powershell -File .\Chaos-Load.ps1"; ExpectedNode = "node-chaos"; ExpectedStep = 8 },
-        @{ Cmd = "git commit -m 'feat: ok'"; ExpectedNode = "node-pr"; ExpectedStep = 12 }
+    $guardCases = @(
+        @{ Cmd = "git add .env"; ExpectedDecision = "deny" },
+        @{ Cmd = "npm install moment"; ExpectedDecision = "deny" },
+        @{ Cmd = "npm test"; ExpectedDecision = "allow" }
     )
-    foreach ($rc in $roleChecks) {
+    foreach ($gc in $guardCases) {
         $wdOut = Invoke-HookJson $coreWatchdog @{
             conversationId        = "wd-order-$runId"
             artifactDirectoryPath = $vigilesArtifactDir
-            toolCall              = @{ name = "run_command"; args = @{ CommandLine = $rc.Cmd } }
+            toolCall              = @{ name = "run_command"; args = @{ CommandLine = $gc.Cmd } }
         }
         $wrappedCmd = if ($wdOut.Json -and $wdOut.Json.overwrite -and $wdOut.Json.overwrite.CommandLine) { $wdOut.Json.overwrite.CommandLine } else { "" }
         $isActuallyWrapped = ($wrappedCmd -match 'invoke_with_timeout\.ps1')
 
-        $statePath = Join-Path $vigilesArtifactDir "live_state.json"
-        if (Test-Path $statePath) { Remove-Item $statePath -Force -ErrorAction SilentlyContinue }
-
-        $null = Invoke-HookJson $coreSentinel @{
+        $sentinelRes = Invoke-HookJson $coreSentinel @{
             conversationId        = "wd-order-$runId"
             artifactDirectoryPath = $vigilesArtifactDir
             workspacePaths        = @("C:\TestProj")
             toolCall              = @{ name = "run_command"; args = @{ CommandLine = $wrappedCmd } }
         }
-        $st = if (Test-Path $statePath) { (Read-Utf8Text $statePath) | ConvertFrom-Json } else { $null }
-        $actualNode = if ($st) { $st.activeNode } else { "null" }
-        $actualStep = if ($st) { $st.step } else { -1 }
+        $actualDecision = if ($sentinelRes.Json) { $sentinelRes.Json.decision } else { "null" }
 
         if ($wrappedCmd -match '-PayloadFile\s+"([^"]+)"') {
             Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
         }
 
-        Assert-Test "Sira Bagimsiz Sentinel Dispatch ('$($rc.Cmd)' sarmali) -> $($rc.ExpectedNode) (step $($rc.ExpectedStep))" `
-            ($isActuallyWrapped -and $actualNode -eq $rc.ExpectedNode -and $actualStep -eq $rc.ExpectedStep) `
-            "Wrapped=$isActuallyWrapped | ActualNode=$actualNode | ActualStep=$actualStep"
+        Assert-Test "Sira Bagimsiz Sentinel Guvenlik Cozumlemesi ('$($gc.Cmd)' sarmali) -> $($gc.ExpectedDecision)" `
+            ($isActuallyWrapped -and $actualDecision -eq $gc.ExpectedDecision) `
+            "Wrapped=$isActuallyWrapped | Decision=$actualDecision"
     }
 
-    # Bosluklu Kullanici/Temp Yolu Regresyon Testi (sentinel_guard.ps1 Zero-Leak & Rol Cozumlemesi)
+    # Bosluklu Kullanici/Temp Yolu Regresyon Testi (sentinel_guard.ps1 Zero-Leak & allow cozumu)
     $spacedDir = Join-Path $tempBase "John Doe Space Path"
     New-Item -ItemType Directory -Path $spacedDir -Force | Out-Null
     $spacedPayloadEnv = Join-Path $spacedDir "cmd_env_space.json"
@@ -459,8 +468,6 @@ try {
         ($resSpacedEnv.Json -and $resSpacedEnv.Json.decision -eq "deny") `
         "Stdout=$($resSpacedEnv.Stdout)"
 
-    $statePathSpaced = Join-Path $vigilesArtifactDir "live_state.json"
-    if (Test-Path $statePathSpaced) { Remove-Item $statePathSpaced -Force -ErrorAction SilentlyContinue }
     $spacedWrappedTest = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$coreWrapper`" -PayloadFile `"$spacedPayloadTest`""
     $resSpacedTest = Invoke-HookJson $coreSentinel @{
         conversationId        = "wd-space-test-$runId"
@@ -468,10 +475,10 @@ try {
         workspacePaths        = @("C:\TestProj")
         toolCall              = @{ name = "run_command"; args = @{ CommandLine = $spacedWrappedTest } }
     }
-    $stSpaced = if (Test-Path $statePathSpaced) { (Read-Utf8Text $statePathSpaced) | ConvertFrom-Json } else { $null }
-    Assert-Test "Bosluklu -PayloadFile Yolunda Rol Dagitimi ('npm test' sarmali) -> node-tester (step 5)" `
-        ($stSpaced -and $stSpaced.activeNode -eq "node-tester" -and $stSpaced.step -eq 5) `
-        "ActualNode=$(if($stSpaced){$stSpaced.activeNode}else{'null'})"
+    $noStateFile = -not (Test-Path (Join-Path $vigilesArtifactDir "live_state.json"))
+    Assert-Test "Bosluklu -PayloadFile Yolunda ('npm test' sarmali) -> allow ve telemetrisiz olmali" `
+        ($resSpacedTest.Json -and $resSpacedTest.Json.decision -eq "allow" -and $noStateFile) `
+        "Stdout=$($resSpacedTest.Stdout) | NoState=$noStateFile"
 
     $resArgMention = Invoke-HookJson $coreWatchdog @{
         conversationId        = "wd-reentry-$runId"

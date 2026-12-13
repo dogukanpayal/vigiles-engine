@@ -33,8 +33,8 @@ foreach ($d in $dirs) {
 Write-Host "[1/4] Vigiles Yetenekleri kopyalaniyor..." -ForegroundColor Cyan
 Copy-Item (Join-Path $sourceCore "skills\*") (Join-Path $targetConfig "skills") -Recurse -Force
 
-# 3. Kanca ve sunucu betiklerini (Scripts) kopyala
-Write-Host "[2/4] Guvenlik ve Telemetri betikleri kopyalaniyor..." -ForegroundColor Cyan
+# 3. Kanca ve oturum betiklerini (Scripts) kopyala
+Write-Host "[2/4] Guvenlik ve Oturum betikleri kopyalaniyor..." -ForegroundColor Cyan
 Copy-Item (Join-Path $sourceCore "scripts\*") (Join-Path $targetConfig "scripts") -Recurse -Force
 
 # 4. Şablonları (Templates) kopyala
@@ -61,6 +61,12 @@ try {
 $legacyArtifacts = @(
     (Join-Path $targetConfig "scripts\heartbeat_sentinel.ps1"),
     (Join-Path $targetConfig "scripts\manage_heartbeat.ps1"),
+    (Join-Path $targetConfig "scripts\telemetry_server.ps1"),
+    (Join-Path $targetConfig "scripts\ensure_live_mission_control.ps1"),
+    (Join-Path $targetConfig "templates\live_mission_control.html"),
+    (Join-Path $targetConfig "templates\live_mission_control_light.html"),
+    (Join-Path $targetConfig "templates\live_playground.html"),
+    (Join-Path $targetConfig "active_mission.json"),
     (Join-Path $HOME ".gemini\heartbeat.log"),
     (Join-Path $HOME ".gemini\antigravity\heartbeat.log")
 )
@@ -72,7 +78,8 @@ foreach ($legacyItem in $legacyArtifacts) {
 
 $legacySkillDirs = @(
     (Join-Path $targetConfig "skills\consilium"),
-    (Join-Path $targetConfig "skills\vigiles")
+    (Join-Path $targetConfig "skills\vigiles"),
+    (Join-Path $targetConfig "skills\live")
 )
 foreach ($legacySkillDir in $legacySkillDirs) {
     if (Test-Path $legacySkillDir) {
@@ -102,6 +109,13 @@ if (Test-Path $hooksDest) {
         }
     } catch {
         Copy-Item $hooksDest "$hooksDest.bak" -Force -ErrorAction SilentlyContinue
+    }
+}
+
+$retiredHookKeys = @("live-mission-control")
+foreach ($rk in $retiredHookKeys) {
+    if ($mergedHooks.Contains($rk)) {
+        $mergedHooks.Remove($rk)
     }
 }
 

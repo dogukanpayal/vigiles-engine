@@ -32,8 +32,7 @@
 - [ ] **Aşama 6: Kaos Stres Saldırısı** (Kaos Mühendisi buton spamı ve sınır değerleri test etti)
 - [ ] **Aşama 7: Bağımsız Yargıç Denetimi** (Zero-Trust denetimi yapıldı, onay mührü basıldı)
 - [ ] **Aşama 8: Şirket Hafızası** (Hafıza Uzmanı altın kuralı `KURALLAR.md`'ye işledi)
-- [ ] **Aşama 9: Canlı Deneme Tahtası** (Yan panelde interaktif widget açıldı, kullanıcı denedi)
-- [ ] **Aşama 10: Teslim / Git PR** (İsteğe bağlı branch açıldı / lokal temizlendi)
+- [ ] **Aşama 9: Teslim / Git PR** (Kullanıcı onayıyla `/pushprep` -> `/push` veya `/merge` yürütüldü)
 
 ---
 

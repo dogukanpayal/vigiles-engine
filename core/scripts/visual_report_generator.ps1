@@ -312,7 +312,7 @@ function Resolve-BadgeClass([string]$badgeText) {
     return "badge-updated"
 }
 
-function Detect-SessionMode([string]$explicitMode, [string]$artDir) {
+function Detect-SessionMode([string]$explicitMode, [string]$artDir, [string]$cid = "") {
     if (-not [string]::IsNullOrWhiteSpace($explicitMode)) {
         $m = $explicitMode.Trim().ToLowerInvariant()
         if ($m -eq "pro" -or $m -eq "/pro") { return "/pro" }
@@ -322,15 +322,38 @@ function Detect-SessionMode([string]$explicitMode, [string]$artDir) {
     if (-not [string]::IsNullOrWhiteSpace($artDir)) {
         $wtFile = Join-Path $artDir ".vigiles_worktree"
         if (Test-Path -LiteralPath $wtFile) { return "/pro" }
-        $stateFile = Join-Path $artDir "live_state.json"
-        if (Test-Path -LiteralPath $stateFile) {
+
+        $sessFile = Join-Path $artDir ".vigiles_session"
+        if (Test-Path -LiteralPath $sessFile) { return "/pro" }
+
+        $activeFile = Join-Path $artDir ".vigiles_active"
+        if (Test-Path -LiteralPath $activeFile) {
             try {
-                $raw = [System.IO.File]::ReadAllText($stateFile, [System.Text.Encoding]::UTF8)
-                if ($raw -match 'Cerrah|Fast-Strike|Vigiles Light|/lite') { return "/lite" }
-                if ($raw -match '19 eleman|Vigiles Pro|/pro|Baş Mimar') { return "/pro" }
+                $markerVal = ([System.IO.File]::ReadAllText($activeFile, [System.Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
+                if ($markerVal -eq "pro" -or $markerVal -eq "/pro") { return "/pro" }
+                if ($markerVal -eq "lite" -or $markerVal -eq "/lite") { return "/lite" }
             } catch {}
         }
     }
+
+    $lookupKey = if (-not [string]::IsNullOrWhiteSpace($cid)) { $cid } elseif (-not [string]::IsNullOrWhiteSpace($artDir)) { Split-Path -Leaf $artDir } else { "" }
+    if (-not [string]::IsNullOrWhiteSpace($lookupKey)) {
+        $cfgRoot = if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONFIG_DIR)) { $env:VIGILES_CONFIG_DIR } else { Join-Path $HOME ".gemini\config" }
+        $safeKey = ($lookupKey -replace '[^a-zA-Z0-9\-_]', '_')
+        if ($safeKey.Length -gt 80) { $safeKey = $safeKey.Substring(0, 80) }
+        $missionFile = Join-Path (Join-Path $cfgRoot "state\missions") "$safeKey.json"
+        if (Test-Path -LiteralPath $missionFile) {
+            try {
+                $mObj = ([System.IO.File]::ReadAllText($missionFile, [System.Text.Encoding]::UTF8)).Trim().Trim([char]65279) | ConvertFrom-Json
+                if ($mObj -and $mObj.mode) {
+                    $mm = ([string]$mObj.mode).Trim().ToLowerInvariant()
+                    if ($mm -eq "pro") { return "/pro" }
+                    if ($mm -eq "lite") { return "/lite" }
+                }
+            } catch {}
+        }
+    }
+
     return "Vigiles"
 }
 
@@ -497,7 +520,7 @@ $projectName = Split-Path -Leaf $ctx.RepoRoot
 if ([string]::IsNullOrWhiteSpace($projectName)) { $projectName = "Proje" }
 
 $rawModeInput = if ($Mode) { $Mode } else { $manifestMode }
-$finalMode = Detect-SessionMode -explicitMode $rawModeInput -artDir $ArtifactDir
+$finalMode = Detect-SessionMode -explicitMode $rawModeInput -artDir $ArtifactDir -cid $ConversationId
 $finalSummary = if (-not [string]::IsNullOrWhiteSpace($Summary)) { $Summary } elseif (-not [string]::IsNullOrWhiteSpace($manifestSummary)) { $manifestSummary } else { "Uygulamanın görünen arayüzünde yapılan değişikliklerin ekran görüntülü özeti." }
 $generatedAt = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 

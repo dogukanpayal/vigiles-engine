@@ -22,14 +22,14 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
 1. **SİZ (Şirket Sahibi / Vibe Coder)**:
    - Vizyonu belirler, işi teslim alır.
    - Sadece tek yönlü kritik mimari kararlarda (`Karar Süzgeci` pop-up'ı üzerinden) oy kullanır.
-   - Teslimatta yan panelde açılan **Canlı Deneme Tahtası**'ndan ürünü doğrudan deneyimler.
+   - Teslimatta üretilen çıktıyı, ekran görüntülerini ve `/rapor` görsel özetini doğrudan inceler.
 2. **BAŞ MİMAR (Lead Planner / Architect)**:
    - **ASLA KOD YAZMAZ, ASLA İŞÇİ BAŞLATMAZ.**
    - Görevi analiz eder, `KURALLAR.md`'yi, varsa `DESIGN.md` sözleşmesini ve Figma token'larını okur; UI görevlerinde `DESIGN.md` yoksa oluşturulmasını planlar.
    - Kabul kriterlerini (UI işlerinde görsel Anti-Slop doğrulama dahil), veri modellerini ve yol haritasını planlar; proje köküne DEĞİL, daima oturuma özel `<artifactDirectoryPath>/DURUM.md` kütüğüne işler.
 3. **FİGMA TASARIM KÖPRÜSÜ (Pixel-Perfect UI / Figma MCP + `DESIGN.md` & `design` Skill'i)**:
    - Baş Mimar ve UI İşçilerine doğrudan tasarım tokenlarını (HEX renkler, Tailwind sınıfları, font çifti, 4px/8px padding ve grid aralıkları) besler. Göz kararı veya klişe AI Slop UI kodlamayı yasaklar.
-   - Figma bağlantısı yoksa bile `design` skill'i ve `core/templates/DESIGN.template.md` üzerinden proje özelinde `DESIGN.md` Anti-Slop Tasarım Sözleşmesi üretilip HUD'daki `node-figma` düğümü üzerinden takip edilir.
+   - Figma bağlantısı yoksa bile `design` skill'i ve `core/templates/DESIGN.template.md` üzerinden proje özelinde `DESIGN.md` Anti-Slop Tasarım Sözleşmesi üretilip teslimatta `personas/design-critic.md` ile denetlenir.
 4. **KARAR SÜZGECİ (Decision Gatekeeper - One-Way vs. Two-Way Doors)**:
    - **İki Yönlü Kapılar (Geri dönülebilir)**: Otonom çözülür, kullanıcı taciz edilmez.
    - **Tek Yönlü Kapılar (Mimari, veri modeli, geri dönülemez)**: Asla varsayım yapılmaz; `ask_question` pop-up'ı açılarak net seçeneklerle Şirket Sahibine sorulur.
@@ -76,14 +76,12 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
     - Alınan dersi tek satırlık altın kural halinde `KURALLAR.md` kütüğüne ekler ve kapanır (0 gereksiz token).
 15. **KURALLAR.md (Şirket Anayasası)**:
     - Projenin zamanla biriken kurumsal hafızası. Her yeni göreve bu kurallar okunarak başlanır.
-16. **CANLI DENEME TAHTASI (Interactive Playground - Generative UI)**:
-    - Görev tamamlandığında Antigravity chat'inin sağındaki yan panelde etkileşimli bir mini sandbox açar.
-    - Şirket Sahibi terminal komutlarıyla uğraşmadan yeni özelliği canlı deneyimler.
+16. **GÖRSEL RAPOR (`/rapor`)**:
+    - UI değişikliklerinde kullanıcının isteği üzerine ekran görüntülü sade yerel HTML raporu (`visual_report_generator.ps1`) üretir (`.gitignore` korumalı).
 17. **GECE NÖBETÇİSİ (Scheduled Sentinel)**:
     - Gece 03:00'te bağımsız olarak uyanıp güvenlik açıklarını, paket güncellemelerini ve regresyon testlerini tarar, masanıza `SABAH_RAPORU.md` bırakır.
-18. **🩺 CANLI HATA DEDEKTİFİ (Sentry / Telemetri Can Simidi - MCP)**:
-    - Canlıdaki log veya Sentry MCP akışını dinler. Bir hata patladığında hatayı, stack trace'i ve ilgili dosyayı yakalar.
-    - Hatayı çözen bir TDD testi yazar, kodu onarır ve Yargıç onayına sunar.
+18. **🩺 HATA DEDEKTİFİ (Sentry MCP Köprüsü)**:
+    - İsteğe bağlı Sentry MCP akışındaki hata stack trace'lerini yakalayıp TDD testine dönüştürür ve onarımı Yargıç onayına sunar.
 19. **🔀 GİT & DEPLOY FABRİKASI (Sıfır Otomatik Git & Kontrollü `/merge` -> `/pushprep` -> `/push`)**:
     - **SIFIR OTOMATİK GİT İLKESİ**:
       * Sistem veya alt ajanlar geliştirme sırasında **ASLA otomatik olarak `git add`, `git commit` veya `git push` YAPMAZ.**
@@ -100,11 +98,6 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
       * `/pushprep`: Gidecek tüm dosyaları ve bekleyen commitleri numaralandırıp `.git/vigiles/pushprep.json` manifestosuna kaydeder.
       * `/pushremove <no|dosya>` / `/pushadd <no|dosya>`: Yerel dosyayı koruyarak paketten çıkarır (opsiyonel `--ignore`) veya ekler.
       * `/push`: Önizleme yapılmadıysa Zorunlu Önizleme Kapısı'nı açar; onaylıysa yalnızca seçili dosyaları pathspec ile sahneler, `Stage == Manifesto` ve Zero-Leak doğrulaması yapıp commit + push icra eder.
-20. **🛰️ CANLI OPERASYON MERKEZİ (Mission Control HUD & Port 9999 SSE Telemetri)**:
-    - **YALNIZCA `/live` İLE MANUEL BAŞLATMA**: `/pro` veya `/lite` çalıştırıldığında Canlı Operasyon Merkezi arayüzü ve Port 9999 SSE sunucusu otomatik olarak başlatılmaz; yalnızca `.vigiles_active` güvenlik kalkanı ve sessiz yerel durum kaydı (`live_state.json`) tutulur.
-    - Kullanıcı takip ekranını görmek istediğinde açıkça `/live` (veya `/mission-control`, `/hud`) komutunu çalıştırır; `ensure_live_mission_control.ps1` kancası `.live_active` işaretçisini yerleştirerek Port 9999 SSE sunucusunu ayaklandırır ve varsa önceden sessizce biriken adımları kaldığı aşamadan panele senkronize eder.
-    - Harici işletim sistemi tarayıcısı otomatik açılmaz; ilgili chat'in artifact dizininde `live_mission_control.html` hazırlanarak Antigravity IDE dahili yan paneli bağlanır.
-    - `.live_active` etkin olan oturumda ajanın yaptığı tüm eylemler (`PreToolUse` telemetrisi ile) milisaniyesinde ekrana yansır; `/live` açılmamış diğer `/pro` ve `/lite` sohbetleri açık panele düşmez.
 
 ---
 
@@ -143,9 +136,7 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
              ▼                 ▼
        [Şefe İade]       [14. HAFIZA UZMANI] ──> [15. KURALLAR.md]
                                │
-                               ├──> [16. CANLI DENEME TAHTASI] ──> [SİZ: Canlı Onay]
-                               │
-                               └──> [19. GİT & DEPLOY KONTROLÜ] (Hazır Bildirimi ──> Kullanıcı /push ile add+commit+push Tetikler)
+                               └──> [19. GİT & DEPLOY KONTROLÜ] (Hazır Bildirimi ──> Kullanıcı /push veya /merge Tetikler)
 ```
 
 ---

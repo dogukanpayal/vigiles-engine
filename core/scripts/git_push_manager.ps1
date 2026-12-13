@@ -15,7 +15,8 @@ param(
     [switch]$IncludeShared = $false,
     [switch]$DryRun = $false,
     [switch]$Json = $false,
-    [switch]$SkipTranscriptScan = $false
+    [switch]$SkipTranscriptScan = $false,
+    [switch]$SkipGitignoreCheck = $false
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -30,6 +31,42 @@ if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONVERSATION_ID)) {
 }
 
 # --- YARDIMCI FONKSIYONLAR ---
+
+$script:GitignoreAdvisorLoaded = $false
+
+function Import-GitignoreAdvisorLibrary {
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $candidates.Add((Join-Path $PSScriptRoot "gitignore_advisor.ps1"))
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONFIG_DIR)) {
+        $candidates.Add((Join-Path $env:VIGILES_CONFIG_DIR "scripts\gitignore_advisor.ps1"))
+    }
+    $candidates.Add((Join-Path $HOME ".gemini\config\scripts\gitignore_advisor.ps1"))
+
+    foreach ($cand in $candidates) {
+        try {
+            $full = [System.IO.Path]::GetFullPath($cand)
+            if (Test-Path -LiteralPath $full -PathType Leaf) {
+                $existingFuncs = @{}
+                foreach ($fn in (Get-ChildItem -Path "Function:\" -ErrorAction SilentlyContinue)) {
+                    $existingFuncs[$fn.Name] = $true
+                }
+                . $full
+                foreach ($fn in (Get-ChildItem -Path "Function:\" -ErrorAction SilentlyContinue)) {
+                    if (-not $existingFuncs.ContainsKey($fn.Name)) {
+                        Set-Item -Path ("Function:script:" + $fn.Name) -Value $fn.ScriptBlock -Force
+                    }
+                }
+                $script:GitignoreAdvisorLoaded = $true
+                return $true
+            }
+        } catch {}
+    }
+    return $false
+}
+
+[void](Import-GitignoreAdvisorLibrary)
 
 function Normalize-RepoPath([string]$p) {
     if ([string]::IsNullOrWhiteSpace($p)) { return "" }
@@ -877,7 +914,7 @@ function Sync-Manifest($ctx, [switch]$ResetChoices, [switch]$MarkNewAsExcluded, 
     }
 }
 
-function Show-PushPrepSummary($ctx, $manifest, [string]$HeaderTitle = "PUSH ONIZLEME LISTESI (/pushprep)") {
+function Show-PushPrepSummary($ctx, $manifest, [string]$HeaderTitle = "PUSH ONIZLEME LISTESI (/pushprep)", $GitignoreWarnings = @()) {
     $items = @(ConvertTo-Array $manifest.items)
     $includedItems = @($items | Where-Object { $_.included })
     $sharedPending = @($items | Where-Object { -not $_.included -and $_.ownership -eq "SHARED_MULTI_CHAT" -and $_.sharedDecision -eq "pending" })
@@ -965,6 +1002,25 @@ function Show-PushPrepSummary($ctx, $manifest, [string]$HeaderTitle = "PUSH ONIZ
                 Write-Host ("   * pro-{0} ({1}) -> {2}  [Birlestirmek icin: /merge {0}]" -f $pw.shortId, $pw.status, $pw.worktreePath) -ForegroundColor DarkCyan
             }
         }
+    }
+
+    $giWarnings = @(ConvertTo-Array $GitignoreWarnings)
+    if ($giWarnings.Count -gt 0) {
+        Write-Host "`n[!] GITIGNORE ONERISI (Diskte/Pakette Unutulan Kalip Tespit Edildi: $($giWarnings.Count) adet)" -ForegroundColor Yellow
+        foreach ($gw in ($giWarnings | Select-Object -First 8)) {
+            $lvlLabel = switch (([string]$gw.level).ToLowerInvariant()) {
+                "critical"    { "Kesin" }
+                "recommended" { "Onerilen" }
+                default       { "Istege Bagli" }
+            }
+            $trackTag = if ($gw.alreadyTracked) { " [Git Takibinde]" } else { "" }
+            $wCol = if (([string]$gw.level).ToLowerInvariant() -eq "critical") { "Red" } else { "Yellow" }
+            Write-Host ("   * [{0}] {1}{2} -> {3}" -f $lvlLabel, $gw.pattern, $trackTag, $gw.reason) -ForegroundColor $wCol
+        }
+        if ($giWarnings.Count -gt 8) {
+            Write-Host ("   ... ve {0} ek kalip daha (tumu icin: /gitignore)" -f ($giWarnings.Count - 8)) -ForegroundColor DarkYellow
+        }
+        Write-Host "   Oneri: Kurallari eklemek icin '/gitignore' veya secili dosyayi cikarmak icin '/pushremove <no> --ignore' kullanin." -ForegroundColor Cyan
     }
 
     Write-Host "`n----------------------------------------------------------" -ForegroundColor DarkGray
@@ -1102,6 +1158,11 @@ function Unstage-RepoPaths($ctx, [string[]]$paths) {
 }
 
 function Add-PathsToGitIgnore($ctx, [string[]]$paths) {
+    if (Get-Command Add-GitignoreEntries -ErrorAction SilentlyContinue) {
+        $res = Add-GitignoreEntries -RepoRoot $ctx.RepoRoot -Entries $paths
+        return [int]$res.AddedCount
+    }
+
     $giPath = Join-Path $ctx.RepoRoot ".gitignore"
     $lines = [System.Collections.Generic.List[string]]::new()
     $existingSet = @{}
@@ -1163,17 +1224,125 @@ function Resolve-DiskFileForAdd($ctx, [string]$tok) {
     return @($hits.ToArray())
 }
 
+function Get-PushPrepGitignoreWarnings($ctx, $manifest) {
+    if (-not (Get-Command Invoke-GitignoreScan -ErrorAction SilentlyContinue)) {
+        return @()
+    }
+    if (-not $ctx -or [string]::IsNullOrWhiteSpace($ctx.RepoRoot)) {
+        return @()
+    }
+
+    try {
+        $scan = Invoke-GitignoreScan -RepoPath $ctx.RepoRoot
+        if (-not $scan -or -not $scan.Recommendations) {
+            return @()
+        }
+
+        $manifestPaths = [System.Collections.Generic.List[string]]::new()
+        if ($manifest -and $manifest.items) {
+            foreach ($it in (ConvertTo-Array $manifest.items)) {
+                if ($it -and -not [string]::IsNullOrWhiteSpace($it.path)) {
+                    $manifestPaths.Add((Normalize-RepoPath ([string]$it.path)))
+                }
+            }
+        }
+
+        $canMatchRegex = [bool](Get-Command Convert-GitignorePatternToRegex -ErrorAction SilentlyContinue)
+        $warnings = [System.Collections.Generic.List[object]]::new()
+
+        foreach ($rec in (ConvertTo-Array $scan.Recommendations)) {
+            $lvl = ([string]$rec.level).ToLowerInvariant()
+            $isCritOrRec = ($lvl -eq "critical" -or $lvl -eq "recommended")
+
+            if ([bool]$rec.onDisk) {
+                $warnings.Add($rec)
+                continue
+            }
+
+            if (-not $isCritOrRec) {
+                continue
+            }
+
+            $matchesManifest = $false
+            if ($canMatchRegex -and $manifestPaths.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($rec.pattern)) {
+                $rx = Convert-GitignorePatternToRegex -Pattern ([string]$rec.pattern)
+                if ($rx) {
+                    $compExRx = [System.Collections.Generic.List[regex]]::new()
+                    foreach ($ce in (ConvertTo-Array $rec.companionExceptions)) {
+                        $ceText = ([string]$ce).Trim().TrimStart('!')
+                        if (-not [string]::IsNullOrWhiteSpace($ceText)) {
+                            $crx = Convert-GitignorePatternToRegex -Pattern $ceText
+                            if ($crx) { $compExRx.Add($crx) }
+                        }
+                    }
+
+                    foreach ($mp in $manifestPaths) {
+                        if ($rx.IsMatch($mp)) {
+                            $isProtectedCompanion = $false
+                            foreach ($crx in $compExRx) {
+                                if ($crx.IsMatch($mp)) {
+                                    $isProtectedCompanion = $true
+                                    break
+                                }
+                            }
+                            if (-not $isProtectedCompanion -and $rec.pattern -like "*.env.*") {
+                                $leaf = [System.IO.Path]::GetFileName($mp)
+                                if ($leaf -in @(".env.example", ".env.template", ".env.sample")) {
+                                    $isProtectedCompanion = $true
+                                }
+                            }
+                            if (-not $isProtectedCompanion) {
+                                $matchesManifest = $true
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+
+            if ($matchesManifest) {
+                $warnings.Add($rec)
+                continue
+            }
+
+            if ([bool]$rec.alreadyTracked) {
+                $trackedOnDisk = $false
+                foreach ($tf in (ConvertTo-Array $rec.trackedFiles)) {
+                    if (-not [string]::IsNullOrWhiteSpace($tf)) {
+                        $fullTf = Join-Path $ctx.RepoRoot (([string]$tf).Replace('/', '\'))
+                        if (Test-Path -LiteralPath $fullTf) {
+                            $trackedOnDisk = $true
+                            break
+                        }
+                    }
+                }
+                if ($trackedOnDisk) {
+                    $warnings.Add($rec)
+                }
+            }
+        }
+
+        return @($warnings.ToArray())
+    } catch {
+        return @()
+    }
+}
+
 # --- ANA AKIS ---
 
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host ">> VIGILES ENGINE - SOHBET IZOLASYONLU GIT PIPELINE (v3.0)" -ForegroundColor Yellow
-Write-Host "==========================================================" -ForegroundColor Cyan
+if (-not $Json) {
+    Write-Host "==========================================================" -ForegroundColor Cyan
+    Write-Host ">> VIGILES ENGINE - SOHBET IZOLASYONLU GIT PIPELINE (v3.0)" -ForegroundColor Yellow
+    Write-Host "==========================================================" -ForegroundColor Cyan
+}
 
 $ctx = Get-RepoContext
-Write-Host "[*] Aktif Branch : $($ctx.Branch)" -ForegroundColor Gray
-Write-Host "[*] Hedef Remote : $($ctx.Remote) ($($ctx.RemoteUrl))" -ForegroundColor Gray
-if (-not [string]::IsNullOrWhiteSpace($ctx.ConversationId)) {
-    Write-Host "[*] Sohbet ID    : $($ctx.ConversationId)" -ForegroundColor Cyan
+if (-not $Json) {
+    Write-Host "[*] Aktif Branch : $($ctx.Branch)" -ForegroundColor Gray
+    Write-Host "[*] Hedef Remote : $($ctx.Remote) ($($ctx.RemoteUrl))" -ForegroundColor Gray
+    if (-not [string]::IsNullOrWhiteSpace($ctx.ConversationId)) {
+        Write-Host "[*] Sohbet ID    : $($ctx.ConversationId)" -ForegroundColor Cyan
+    }
 }
 
 # 1. RESET veya PREP veya STATUS
@@ -1189,7 +1358,12 @@ if ($Action -in @("Prep", "Reset", "Status")) {
     }
 
     $title = if ($isReset) { "PUSH ONIZLEME SIFIRLANDI (/pushprep --reset)" } else { "PUSH ONIZLEME LISTESI (/pushprep)" }
-    Show-PushPrepSummary $ctx $manifest $title
+    $giWarnings = if ($Action -in @("Prep", "Reset") -and -not $SkipGitignoreCheck) {
+        @(Get-PushPrepGitignoreWarnings $ctx $manifest)
+    } else {
+        @()
+    }
+    Show-PushPrepSummary $ctx $manifest $title $giWarnings
     exit 0
 }
 

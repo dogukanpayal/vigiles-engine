@@ -14,13 +14,6 @@ $OutputEncoding           = [System.Text.Encoding]::UTF8
 $conversationId = ""
 $artifactDir = ""
 $injectConversationEnv = $false
-$telemetryPort = 9999
-if ($env:VIGILES_TELEMETRY_PORT -match '^\d+$') {
-    $parsedPort = [int]$env:VIGILES_TELEMETRY_PORT
-    if ($parsedPort -ge 1024 -and $parsedPort -le 65535) {
-        $telemetryPort = $parsedPort
-    }
-}
 
 $shouldDeletePayload = $false
 if (-not [string]::IsNullOrWhiteSpace($PayloadFile) -and (Test-Path $PayloadFile)) {
@@ -128,47 +121,6 @@ function Stop-ProcessTree([int]$rootPid) {
             }
         } catch {}
     }
-}
-
-function Send-WatchdogLiveAlert([string]$artDir, [string]$cid, [string]$reasonText, [string]$cmdPreview) {
-    if ([string]::IsNullOrWhiteSpace($artDir) -or -not (Test-Path $artDir)) { return }
-    $hasVigiles = Test-Path (Join-Path $artDir ".vigiles_active")
-    $hasLive = Test-Path (Join-Path $artDir ".live_active")
-    if (-not ($hasVigiles -and $hasLive)) { return }
-
-    try {
-        $time = (Get-Date).ToString("HH:mm:ss")
-        $state = @{
-            conversationId = $cid
-            step           = 7
-            totalSteps     = 15
-            activeNode     = "node-shield"
-            animClass      = "node-active-red"
-            status         = "KOMUT_ZAMAN_ASIMI"
-            title          = "VIGILES WATCHDOG: Sıkışan Komut Kesildi"
-            sender         = "[9. GÜVENLİK MUHAFIZI / WATCHDOG]"
-            message        = "$reasonText | Komut: $cmdPreview"
-            desc           = "OS Süreç Ağacı Giyotini donan komutu ve alt süreçlerini otomatik sonlandırdı."
-            timestamp      = $time
-            badge          = @{ id = "badge-shield"; text = "Komut Kesildi (124)"; class = "bg-rose-500/20 text-rose-400 border-rose-500/40 font-bold animate-pulse" }
-        }
-        $stateJson = $state | ConvertTo-Json -Depth 6 -Compress
-        $req = [System.Net.WebRequest]::Create("http://localhost:$telemetryPort/notify")
-        $req.Method = "POST"
-        $req.ContentType = "application/json; charset=utf-8"
-        if (-not [string]::IsNullOrWhiteSpace($cid)) {
-            $req.Headers.Add("X-Conversation-Id", $cid)
-        }
-        $req.ServicePoint.Expect100Continue = $false
-        $req.Timeout = 600
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($stateJson)
-        $req.ContentLength = $bytes.Length
-        $st = $req.GetRequestStream()
-        $st.Write($bytes, 0, $bytes.Length)
-        $st.Dispose()
-        $resp = $req.GetResponse()
-        $resp.Dispose()
-    } catch {}
 }
 
 $tempExecDir = Join-Path ([System.IO.Path]::GetTempPath()) "vigiles_watchdog"
@@ -321,7 +273,6 @@ try {
         $cmdPreview = if ($Command.Length -gt 140) { $Command.Substring(0, 137) + "..." } else { $Command }
         $diagMsg = "`n[VIGILES WATCHDOG TIMEOUT (EXIT 124)]: $timeoutReason. Alt surec agaci (PID $($proc.Id)) zorla sonlandirildi. (Komut: $cmdPreview)"
         [Console]::Error.WriteLine($diagMsg)
-        Send-WatchdogLiveAlert -artDir $artifactDir -cid $conversationId -reasonText $timeoutReason -cmdPreview $cmdPreview
         $finalExitCode = 124
     } else {
         $proc.WaitForExit()

@@ -3,8 +3,8 @@ name: think
 description: >-
   Fast, plain-language thinking and brainstorming mode with zero code changes.
   Gives short, clear, jargon-free answers first and expands only when asked.
-  Triggered when the user types /think, /mind, or /sor. (For heavy architectural
-  analysis with diagrams and full roadmaps, use /thinkdeep instead.)
+  Triggered when the user types /think, /mind, or /sor. (For deep architectural
+  analysis and diagrams without planning, use /thinkdeep; for implementation plans, use /planner.)
 ---
 
 # Hızlı Düşünme Modu (`/think`)
@@ -35,4 +35,4 @@ Amaç uzun raporlar yazmak değil; kullanıcının tek bakışta anlayacağı, n
 5. **İsteğe Bağlı Sonraki Adım**
    - Konu netleştiğinde ve kod yazmaya geçmek gerekirse, sadece son satırda tek cümleyle yönlendir:
      - Küçük işler için `/lite`, büyük işler için `/pro` önerebilirsin.
-     - Kullanıcı kapsamlı mimari analiz, diyagram ve detaylı yol haritası isterse `/thinkdeep` komutunu kullanabileceğini hatırlat.
+     - Kullanıcı kapsamlı mimari analiz, risk kıyası ve sistem röntgeni isterse `/thinkdeep`; adım adım uygulama planı çıkarmak isterse `/planner` komutunu kullanabileceğini hatırlat.

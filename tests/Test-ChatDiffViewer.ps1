@@ -471,19 +471,17 @@ try {
         Remove-Item -LiteralPath $matches[1] -Force -ErrorAction SilentlyContinue
     }
 
-    $statePath = Join-Path $artHook "live_state.json"
-    if (Test-Path $statePath) { Remove-Item $statePath -Force -ErrorAction SilentlyContinue }
-    $null = Invoke-HookJson $sentinel @{
+    $sentinelRes = Invoke-HookJson $sentinel @{
         conversationId        = "hook-alpha-cid"
         artifactDirectoryPath = $artHook
         workspacePaths        = @($pHook.Clone)
         toolCall              = @{ name = "run_command"; args = @{ CommandLine = $rawCmd } }
     }
-    $stObj = if (Test-Path $statePath) { (Get-Content -Raw -Encoding UTF8 $statePath) | ConvertFrom-Json } else { $null }
+    $noLiveState = -not (Test-Path (Join-Path $artHook "live_state.json"))
 
-    Assert-ChatDiff "Test 9: Kanca zincirinde (her iki sirada) kimlik korunmali, -Paths 'Test-*' calismali, cmd_snap=0, sarmali git commit deny ve node-architect yanmali" `
-        (($null -eq $snapLeft -or $snapLeft.Count -eq 0) -and ($null -eq $revSnaps -or $revSnaps.Count -eq 0) -and ($ledgerCmd -match 'VIGILES_CONVERSATION_ID') -and ($ledgerCmd -notmatch 'sahte-cid') -and ($null -ne $wrappedJson) -and ($wrappedJson.targetConversationId -eq "hook-alpha-cid") -and ($null -ne $wrappedTargetJson) -and ($wrappedTargetJson.targetConversationId -eq "hook-beta-cid") -and ($wrappedTargetJson.callerConversationId -eq "hook-alpha-cid") -and ($null -ne $revJson) -and ($revJson.targetConversationId -eq "hook-alpha-cid") -and ($revLedgerRes.Json -and $revLedgerRes.Json.decision -eq "allow") -and ($revGitLedger.Json -and $revGitLedger.Json.decision -eq "deny") -and ($stObj -and $stObj.activeNode -eq "node-architect")) `
-        "Snap=$($snapLeft.Count)/$($revSnaps.Count) | WrapCid=$($wrappedJson.targetConversationId) | TargetCid=$($wrappedTargetJson.targetConversationId) | RevPathsCid=$($revJson.targetConversationId) | RevGit=$($revGitLedger.Json.decision) | Node=$($stObj.activeNode)"
+    Assert-ChatDiff "Test 9: Kanca zincirinde (her iki sirada) kimlik korunmali, -Paths 'Test-*' calismali, cmd_snap=0, sarmali git commit deny ve telemetrisiz allow olmali" `
+        (($null -eq $snapLeft -or $snapLeft.Count -eq 0) -and ($null -eq $revSnaps -or $revSnaps.Count -eq 0) -and ($ledgerCmd -match 'VIGILES_CONVERSATION_ID') -and ($ledgerCmd -notmatch 'sahte-cid') -and ($null -ne $wrappedJson) -and ($wrappedJson.targetConversationId -eq "hook-alpha-cid") -and ($null -ne $wrappedTargetJson) -and ($wrappedTargetJson.targetConversationId -eq "hook-beta-cid") -and ($wrappedTargetJson.callerConversationId -eq "hook-alpha-cid") -and ($null -ne $revJson) -and ($revJson.targetConversationId -eq "hook-alpha-cid") -and ($revLedgerRes.Json -and $revLedgerRes.Json.decision -eq "allow") -and ($revGitLedger.Json -and $revGitLedger.Json.decision -eq "deny") -and ($sentinelRes.Json -and $sentinelRes.Json.decision -eq "allow") -and $noLiveState) `
+        "Snap=$($snapLeft.Count)/$($revSnaps.Count) | WrapCid=$($wrappedJson.targetConversationId) | TargetCid=$($wrappedTargetJson.targetConversationId) | RevPathsCid=$($revJson.targetConversationId) | RevGit=$($revGitLedger.Json.decision) | NoLiveState=$noLiveState"
 } finally {
     Pop-Location
     Remove-TestRepoPair $pHook

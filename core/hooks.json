@@ -13,11 +13,11 @@
             }
         ]
     },
-    "live-mission-control": {
+    "vigiles-session": {
         "PreInvocation": [
             {
                 "type": "command",
-                "command": "powershell -ExecutionPolicy Bypass -NoProfile -File %USERPROFILE%\\.gemini\\config\\scripts\\ensure_live_mission_control.ps1",
+                "command": "powershell -ExecutionPolicy Bypass -NoProfile -File %USERPROFILE%\\.gemini\\config\\scripts\\vigiles_session_hook.ps1",
                 "timeout": 15
             }
         ],

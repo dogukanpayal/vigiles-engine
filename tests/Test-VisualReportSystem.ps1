@@ -42,11 +42,7 @@ function Invoke-PushManager([string]$script, [string[]]$managerArgs, [string]$wo
     }
 }
 
-function Invoke-SentinelGuard([string]$script, [hashtable]$payloadObj, [string]$stateDirToClean = "") {
-    if (-not [string]::IsNullOrWhiteSpace($stateDirToClean)) {
-        $oldState = Join-Path $stateDirToClean "live_state.json"
-        if (Test-Path $oldState) { Remove-Item $oldState -Force -ErrorAction SilentlyContinue }
-    }
+function Invoke-SentinelGuard([string]$script, [hashtable]$payloadObj) {
     $json = $payloadObj | ConvertTo-Json -Depth 6 -Compress
     $pinfo = New-Object System.Diagnostics.ProcessStartInfo
     $pinfo.FileName = "powershell.exe"
@@ -64,14 +60,7 @@ function Invoke-SentinelGuard([string]$script, [hashtable]$payloadObj, [string]$
     $stdout = $proc.StandardOutput.ReadToEnd()
     $proc.WaitForExit()
 
-    $state = $null
-    if (-not [string]::IsNullOrWhiteSpace($stateDirToClean)) {
-        $sf = Join-Path $stateDirToClean "live_state.json"
-        if (Test-Path $sf) {
-            try { $state = (Read-Utf8 $sf) | ConvertFrom-Json } catch {}
-        }
-    }
-    return @{ ExitCode = $proc.ExitCode; Stdout = $stdout.Trim(); State = $state }
+    return @{ ExitCode = $proc.ExitCode; Stdout = $stdout.Trim() }
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
@@ -277,46 +266,47 @@ try {
         ($pushReal.ExitCode -eq 0 -and ($bareTree -match 'safe_ui\.css') -and ($bareTree -notmatch '\.vigiles-raporlar') -and ($bareTree -notmatch '\.vigiles-rapor\.html') -and ($bareTree -notmatch 'visual_changes\.json')) `
         "BareTree=$bareTree"
 
-    # Saldiri C: sentinel_guard.ps1 PreToolUse Hook engeli & telemetri
+    # Saldiri C: sentinel_guard.ps1 PreToolUse Hook engeli & telemetrisizlik + mod tespiti
     $hookStateDir = Join-Path $tempBase "hook_active"
     $hookInactiveDir = Join-Path $tempBase "hook_inactive"
     New-Item -ItemType Directory -Path $hookStateDir, $hookInactiveDir -Force | Out-Null
-    [System.IO.File]::WriteAllText((Join-Path $hookStateDir ".vigiles_active"), "vigiles", $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $hookStateDir ".vigiles_active"), "LITE", $utf8NoBom)
 
     $sDenyGitAdd = Invoke-SentinelGuard $sentinelPath @{
         conversationId = "rapor-hook-1"; artifactDirectoryPath = $hookStateDir
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "git add -f .vigiles-raporlar/rapor-123.vigiles-rapor.html" } }
-    } $hookStateDir
+    }
     $sDenyWildcard = Invoke-SentinelGuard $sentinelPath @{
         conversationId = "rapor-hook-2"; artifactDirectoryPath = $hookStateDir
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "git add *.vigiles-rapor.html" } }
-    } $hookStateDir
+    }
     $sDenyPushAdd = Invoke-SentinelGuard $sentinelPath @{
         conversationId = "rapor-hook-3"; artifactDirectoryPath = $hookStateDir
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "powershell -File git_push_manager.ps1 -Action Add -Targets test.vigiles-rapor.html" } }
-    } $hookStateDir
+    }
 
     Assert-Test "Saldiri C1: sentinel_guard.ps1 git add -f ve /pushadd rapor denemelerini 'deny' ile kesmeli" `
         (($sDenyGitAdd.Stdout -match '"decision"\s*:\s*"deny"') -and ($sDenyWildcard.Stdout -match '"decision"\s*:\s*"deny"') -and ($sDenyPushAdd.Stdout -match '"decision"\s*:\s*"deny"')) `
         "Hook deny kontrolleri"
 
-    $sGenTel = Invoke-SentinelGuard $sentinelPath @{
+    $sGenAllow = Invoke-SentinelGuard $sentinelPath @{
         conversationId = "rapor-hook-4"; artifactDirectoryPath = $hookStateDir
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "powershell -File visual_report_generator.ps1 -Json" } }
-    } $hookStateDir
-    $sEditTel = Invoke-SentinelGuard $sentinelPath @{
-        conversationId = "rapor-hook-5"; artifactDirectoryPath = $hookStateDir
-        toolCall = @{ name = "edit_file"; args = @{ Path = (Join-Path $hookStateDir "visual_report.html"); Target = "a"; Replacement = "b" } }
-    } $hookStateDir
+    }
     $sInactive = Invoke-SentinelGuard $sentinelPath @{
         conversationId = "rapor-hook-6"; artifactDirectoryPath = $hookInactiveDir
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "powershell -File visual_report_generator.ps1 -Json" } }
     }
-    $inactiveStateExists = Test-Path (Join-Path $hookInactiveDir "live_state.json")
+    $anyStateExists = (Test-Path (Join-Path $hookStateDir "live_state.json")) -or (Test-Path (Join-Path $hookInactiveDir "live_state.json"))
 
-    Assert-Test "Saldiri C2: Telemetri eslemesi (node-tester / node-playground) ve [KURAL-019] izolasyonu calismali" `
-        (($sGenTel.State.activeNode -eq "node-tester") -and ($sEditTel.State.activeNode -eq "node-playground") -and ($sInactive.Stdout -match '"decision"\s*:\s*"allow"') -and (-not $inactiveStateExists)) `
-        "GenNode=$($sGenTel.State.activeNode) EditNode=$($sEditTel.State.activeNode) InactiveState=$inactiveStateExists"
+    $liteModeArt = Join-Path $tempBase "lite_mode_art"
+    New-Item -ItemType Directory -Path $liteModeArt -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $liteModeArt ".vigiles_active"), "LITE", $utf8NoBom)
+    $liteOut = (& powershell -NoProfile -ExecutionPolicy Bypass -File $generatorPath -ProjectDir $workRepo -ArtifactDir $liteModeArt -TemplatePath $templatePath -ScanArtifactImages -Json 2>&1 | Out-String).Trim() | ConvertFrom-Json
+
+    Assert-Test "Saldiri C2: Telemetrisiz hook calismasi ve .vigiles_active ('LITE') uzerinden mod tespiti (/lite) dogru calismali" `
+        (($sGenAllow.Stdout -match '"decision"\s*:\s*"allow"') -and ($sInactive.Stdout -match '"decision"\s*:\s*"allow"') -and (-not $anyStateExists) -and ($liteOut.mode -eq "/lite")) `
+        "AnyLiveState=$anyStateExists Mode=$($liteOut.mode)"
 
     # Saldiri D: Bos durum (empty-state) & ScanArtifactImages fallback
     $emptyArt = Join-Path $tempBase "empty_art"

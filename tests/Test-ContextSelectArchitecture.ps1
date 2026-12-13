@@ -1,5 +1,5 @@
 ﻿# Test-ContextSelectArchitecture.ps1
-# Vigiles TDD Test Paketi: Select (Secerek Yukleme), KURALLAR.md < 10KB, AGENTS.md < 3KB & Telemetri Dogrulamasi
+# Vigiles TDD Test Paketi: Select (Secerek Yukleme), KURALLAR.md < 10KB & AGENTS.md < 3KB Dogrulamasi
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -53,9 +53,6 @@ function Invoke-GuardCheck([hashtable]$toolCallPayload) {
     }
     $json = $payloadObj | ConvertTo-Json -Depth 6 -Compress
 
-    $stateFile = Join-Path $tempTestDir "live_state.json"
-    if (Test-Path $stateFile) { Remove-Item $stateFile -Force }
-
     $pinfo = New-Object System.Diagnostics.ProcessStartInfo
     $pinfo.FileName = "powershell.exe"
     $pinfo.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$sentinelPath`""
@@ -69,13 +66,8 @@ function Invoke-GuardCheck([hashtable]$toolCallPayload) {
     $stdout = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()
 
-    $state = $null
-    if (Test-Path $stateFile) {
-        try {
-            $state = [System.IO.File]::ReadAllText($stateFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-        } catch {}
-    }
-    return @{ State = $state; Stdout = $stdout; ExitCode = $p.ExitCode }
+    $liveStateExists = Test-Path (Join-Path $tempTestDir "live_state.json")
+    return @{ Stdout = $stdout.Trim(); ExitCode = $p.ExitCode; LiveStateExists = $liveStateExists }
 }
 
 try {
@@ -94,7 +86,7 @@ try {
     Assert-Test "KURALLAR.md ve KURALLAR.template.md icerikleri birebir senkron olmali" ($kHash -eq $ktHash) "Hash eslesmesi: $($kHash -eq $ktHash)"
 
     $kRaw = [System.IO.File]::ReadAllText($kurallarPath, [System.Text.Encoding]::UTF8)
-    $expectedNums = @(1..10) + @(12..29)
+    $expectedNums = @(1..7) + @(9, 12, 14, 16) + @(19..29)
     $allNumsPresent = $true
     $missingNums = @()
     foreach ($n in $expectedNums) {
@@ -104,10 +96,10 @@ try {
             $missingNums += $tag
         }
     }
-    Assert-Test "KURAL-001..010 ve KURAL-012..029 eksiksiz bulunmali" $allNumsPresent ("Eksik: " + ($missingNums -join ", "))
+    Assert-Test "KURAL-001..007, 009, 012, 014, 016, 019..029 eksiksiz bulunmali" $allNumsPresent ("Eksik: " + ($missingNums -join ", "))
 
     $parsedRuleLines = @($kRaw -split "`r?`n" | Where-Object { $_ -match '^\s*\*\s*\[KURAL-(\d+)\]\s*:\s*(.+)$' })
-    Assert-Test "Tum kurallar vigiles_merge_manager.ps1 satir deseniyle eslesmeli (28 kural)" ($parsedRuleLines.Count -eq 28) "Eslesen satir: $($parsedRuleLines.Count)"
+    Assert-Test "Tum kurallar vigiles_merge_manager.ps1 satir deseniyle eslesmeli (22 kural)" ($parsedRuleLines.Count -eq 22) "Eslesen satir: $($parsedRuleLines.Count)"
 
     $safetyOk = ($kRaw -match 'Never Code Blindly') -and ($kRaw -match 'Zero-Leak') -and ($kRaw -match 'Zero Auto-Git') -and ($kRaw -match 'Anti-Slop') -and ($kRaw -match 'DESIGN\.md') -and ($kRaw -match 'AGENTS\.md')
     Assert-Test "Cekirdek guvenlik ve mimari kurallari hep acik ana dosyada korunmali" $safetyOk "Core safety keywords present"
@@ -119,7 +111,7 @@ try {
 
     $agentDocs = @(
         @{ Path = $scriptsAgents;   Label = "core/scripts/AGENTS.md";   Pattern = 'UTF-8 BOM|EF BB BF'; Extra = 'ConversationId' },
-        @{ Path = $templatesAgents; Label = "core/templates/AGENTS.md"; Pattern = 'node-figma'; Extra = 'TextDecoder' },
+        @{ Path = $templatesAgents; Label = "core/templates/AGENTS.md"; Pattern = 'visual_report\.template\.html'; Extra = 'KURALLAR\.template\.md' },
         @{ Path = $testsAgents;     Label = "tests/AGENTS.md";          Pattern = 'VIGILES_CONFIG_DIR'; Extra = 'Run-MasterVerification\.ps1' }
     )
 
@@ -154,28 +146,18 @@ try {
         "Suite registration check"
 
     # ------------------------------------------------------------------
-    # GRUP 4: sentinel_guard.ps1 AGENTS.md Telemetrisi, BOM & Kaos Sinirlari
+    # GRUP 4: sentinel_guard.ps1 AGENTS.md Korumasi, BOM & Telemetrisizlik
     # ------------------------------------------------------------------
-    Write-Host "`n[Grup 4: sentinel_guard.ps1 AGENTS.md Telemetrisi, UTF-8 BOM & Sinir Testleri]" -ForegroundColor Yellow
+    Write-Host "`n[Grup 4: sentinel_guard.ps1 AGENTS.md Korumasi, UTF-8 BOM & Telemetrisizlik]" -ForegroundColor Yellow
 
     Assert-Test "sentinel_guard.ps1 UTF-8 BOM (EF BB BF) ile kaydedilmis olmali" (Test-HasUtf8Bom $sentinelPath) "BOM=$true"
     Assert-Test "Test-ContextSelectArchitecture.ps1 UTF-8 BOM (EF BB BF) ile kaydedilmis olmali" (Test-HasUtf8Bom $PSCommandPath) "BOM=$true"
 
     $r1 = Invoke-GuardCheck @{ name = "read_file"; args = @{ Path = (Join-Path $ws "core\scripts\AGENTS.md") } }
-    Assert-Test "read_file core/scripts/AGENTS.md -> node-architect (Asama 1)" ($r1.State -and $r1.State.activeNode -eq "node-architect" -and $r1.State.step -eq 1) "Node=$($r1.State.activeNode) Step=$($r1.State.step)"
-
-    $r2 = Invoke-GuardCheck @{ name = "read_file"; args = @{ Path = "C:/repo/tests/AGENTS.md" } }
-    Assert-Test "read_file slash-path tests/AGENTS.md -> node-architect (Asama 1)" ($r2.State -and $r2.State.activeNode -eq "node-architect" -and $r2.State.step -eq 1) "Node=$($r2.State.activeNode) Step=$($r2.State.step)"
+    Assert-Test "read_file core/scripts/AGENTS.md -> allow ve telemetrisiz olmali" ($r1.Stdout -match '"decision"\s*:\s*"allow"' -and -not $r1.LiveStateExists) "Stdout=$($r1.Stdout) LiveState=$($r1.LiveStateExists)"
 
     $w1 = Invoke-GuardCheck @{ name = "write_file"; args = @{ Path = (Join-Path $ws "core\scripts\AGENTS.md"); Content = "# Scripts" } }
-    Assert-Test "write_file core/scripts/AGENTS.md -> node-memory (Asama 14)" ($w1.State -and $w1.State.activeNode -eq "node-memory" -and $w1.State.step -eq 14) "Node=$($w1.State.activeNode) Step=$($w1.State.step)"
-
-    $w2 = Invoke-GuardCheck @{ name = "edit_file"; args = @{ Path = (Join-Path $ws "core\templates\AGENTS.md"); Target = "x"; Replacement = "y" } }
-    Assert-Test "edit_file core/templates/AGENTS.md -> node-memory (Asama 14)" ($w2.State -and $w2.State.activeNode -eq "node-memory" -and $w2.State.step -eq 14) "Node=$($w2.State.activeNode) Step=$($w2.State.step)"
-
-    # Kaos / Negatif Sinir Testi: fakeAGENTS.md asla node-memory olmamali
-    $wFake = Invoke-GuardCheck @{ name = "write_file"; args = @{ Path = (Join-Path $ws "src\fakeAGENTS.md"); Content = "test" } }
-    Assert-Test "Kaos Sinir: write_file src/fakeAGENTS.md -> node-workers olmali (node-memory DEGIL)" ($wFake.State -and $wFake.State.activeNode -eq "node-workers") "Node=$($wFake.State.activeNode)"
+    Assert-Test "write_file core/scripts/AGENTS.md -> allow ve telemetrisiz olmali" ($w1.Stdout -match '"decision"\s*:\s*"allow"' -and -not $w1.LiveStateExists) "Stdout=$($w1.Stdout) LiveState=$($w1.LiveStateExists)"
 
 } finally {
     if (Test-Path $tempTestDir) {

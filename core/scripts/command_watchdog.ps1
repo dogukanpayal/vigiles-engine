@@ -38,7 +38,7 @@ function Write-Deny([string]$reasonText) {
 
 function Test-IsThinkModeActive($payload) {
     $userInput = if ($payload.lastUserInput) { [string]$payload.lastUserInput } else { "" }
-    if ($userInput -match '^\s*/(thinkdeep|think|mind|sor)(\s|$)') {
+    if ($userInput -match '^\s*/(thinkdeep|think|mind|sor|planner)(\s|$)') {
         return $true
     }
     if ($userInput -match '^\s*/([a-zA-Z0-9_-]+)(\s|$)') {
@@ -48,7 +48,8 @@ function Test-IsThinkModeActive($payload) {
         }
     }
 
-    $stateDir = Join-Path $HOME ".gemini\config\state\think_readonly"
+    $cfgRoot = if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONFIG_DIR)) { $env:VIGILES_CONFIG_DIR } else { Join-Path $HOME ".gemini\config" }
+    $stateDir = Join-Path $cfgRoot "state\think_readonly"
     $key = ""
     if ($payload.conversationId) {
         $key = ($payload.conversationId -replace '[^a-zA-Z0-9\-_]', '_')
@@ -482,7 +483,7 @@ if (-not $hasValidCustomNotify) {
     $overwrite["NotificationTimeoutSeconds"] = $recommendedNotify
 }
 
-# /think, /thinkdeep ve hizli salt-okunur komutlarda CommandLine sarmalanmaz (0ms gecikme & AST uyumu)
+# /think, /thinkdeep, /planner ve hizli salt-okunur komutlarda CommandLine sarmalanmaz (0ms gecikme & AST uyumu)
 if ($isThinkMode -or $isFastRead) {
     Write-Allow $overwrite
 }

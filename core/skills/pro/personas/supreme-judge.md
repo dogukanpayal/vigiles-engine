@@ -18,4 +18,4 @@ Bir göreve onay verebilmek için aşağıdaki 4 temel şartın (ve UI görevler
   - Açık kusurları maddeler halinde `<artifactDirectoryPath>/DURUM.md` dosyasındaki `## ❌ Açık Kusurlar` tablosuna yaz ve Subagent Şefi'ne iade et.
 * **✅ ONAY MÜHRÜ (Kusursuzsa):**
   - `<artifactDirectoryPath>/DURUM.md` dosyasını "✅ ONAYLANDI" olarak mühürle.
-  - Hafıza Uzmanı'nı uyandır ve görevi Canlı Deneme Tahtası'na devret.
+  - Hafıza Uzmanı'nı uyandır ve işi `/pushprep` veya `/merge` teslimat aşamasına geçir.

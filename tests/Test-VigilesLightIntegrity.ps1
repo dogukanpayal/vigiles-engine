@@ -33,8 +33,6 @@ Write-Host "==========================================================" -Foregro
 $configDir = "$HOME\.gemini\config"
 $vigilesLightSkill = Join-Path $configDir "skills\vigiles-light\SKILL.md"
 $liteSkill = Join-Path $configDir "skills\lite\SKILL.md"
-$wsLightTemplate = Join-Path (Split-Path -Parent $PSScriptRoot) "core\templates\live_mission_control_light.html"
-$cfgLightTemplate = Join-Path $configDir "templates\live_mission_control_light.html"
 $skillsJson = Join-Path $configDir "skills.json"
 
 # TEST 1: Skill Dosyalarının Varlığı
@@ -59,17 +57,8 @@ Assert-Condition "Sifir-Sizinti (Zero-Leak) guvenlik kurali korunmali" ($vlConte
 Assert-Condition "Sifir Otomatik Git ve /push kontrolu korunmali" ($vlContent -match "/push")
 Assert-Condition "Hedefli Sanity / Tekil Birim Test kosumu yer almali" ($vlContent -match "Sanity")
 
-# TEST 4: Fast-Strike HUD Şablonları
-Write-Host "`n[Grup 4] Fast-Strike HUD Sablon Butunlugu:" -ForegroundColor Yellow
-Assert-Condition "core/templates/live_mission_control_light.html mevcut ve dolu olmali" ((Test-Path $wsLightTemplate) -and ((Get-Item $wsLightTemplate).Length -gt 15000))
-Assert-Condition "config/templates/live_mission_control_light.html senkronize olmali" (Test-Path $cfgLightTemplate)
-
-$wsHash = if (Test-Path $wsLightTemplate) { (Get-FileHash $wsLightTemplate).Hash } else { "1" }
-$cfgHash = if (Test-Path $cfgLightTemplate) { (Get-FileHash $cfgLightTemplate).Hash } else { "2" }
-Assert-Condition "Sablon hash degerleri birebir eslesmeli" ($wsHash -eq $cfgHash) "Hash uyusmazligi var"
-
-# TEST 5: Antigravity Keşif ve Konfigürasyon
-Write-Host "`n[Grup 5] Antigravity Skill Kesif Yolu:" -ForegroundColor Yellow
+# TEST 4: Antigravity Kesif ve Konfigurasyon
+Write-Host "`n[Grup 4] Antigravity Skill Kesif Yolu:" -ForegroundColor Yellow
 Assert-Condition "skills.json mevcut olmali" (Test-Path $skillsJson)
 $skillsJsonRaw = if (Test-Path $skillsJson) { [System.IO.File]::ReadAllText($skillsJson, [System.Text.Encoding]::UTF8) } else { "" }
 Assert-Condition "skills.json skills dizinini gostermeli" ($skillsJsonRaw -match "config/skills")

@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
 # Test-AntiSlopDesignSystem.ps1
-# Vigiles Anti-Slop UI Tasarim Disiplini, DESIGN.md, design-critic & node-figma TDD Testi
+# Vigiles Anti-Slop UI Tasarim Disiplini, DESIGN.md & design-critic TDD Testi
 # ==============================================================================
 param()
 
@@ -26,12 +26,7 @@ function Read-Utf8Text([string]$path) {
     return [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
 }
 
-function Invoke-HookJson([string]$scriptPath, [hashtable]$payloadObj, [string]$stateDirToClean = "") {
-    if (-not [string]::IsNullOrWhiteSpace($stateDirToClean)) {
-        $oldState = Join-Path $stateDirToClean "live_state.json"
-        if (Test-Path $oldState) { Remove-Item $oldState -Force -ErrorAction SilentlyContinue }
-    }
-
+function Invoke-HookJson([string]$scriptPath, [hashtable]$payloadObj) {
     $json = $payloadObj | ConvertTo-Json -Depth 6 -Compress
     $pinfo = New-Object System.Diagnostics.ProcessStartInfo
     $pinfo.FileName = "powershell.exe"
@@ -48,25 +43,14 @@ function Invoke-HookJson([string]$scriptPath, [hashtable]$payloadObj, [string]$s
     $stdout = $proc.StandardOutput.ReadToEnd()
     $proc.WaitForExit()
 
-    $state = $null
-    if (-not [string]::IsNullOrWhiteSpace($stateDirToClean)) {
-        $stateFile = Join-Path $stateDirToClean "live_state.json"
-        if (Test-Path $stateFile) {
-            try {
-                $state = (Read-Utf8Text $stateFile) | ConvertFrom-Json
-            } catch {}
-        }
-    }
-
     return @{
         ExitCode = $proc.ExitCode
         Stdout   = $stdout.Trim()
-        State    = $state
     }
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "VIGILES TDD: ANTI-SLOP TASARIM SISTEMI & NODE-FIGMA TESTI" -ForegroundColor Cyan
+Write-Host "VIGILES TDD: ANTI-SLOP TASARIM SISTEMI & DESIGN.MD TESTI" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $ws = Split-Path -Parent $PSScriptRoot
@@ -190,8 +174,8 @@ Assert-Test "supreme-judge.md 5. Kosullu Kanat olarak design-critic.md ve DESIGN
     (($judgeRaw -match 'design-critic\.md') -and ($judgeRaw -match 'DESIGN\.md') -and ($judgeRaw -match 'Anti-Slop')) `
     "supreme-judge.md icinde design-critic.md veya DESIGN.md yok"
 
-Assert-Test "pro/SKILL.md ve mcp_bridges.md DESIGN.md & node-figma entegrasyonunu icermeli" `
-    (($proRaw -match 'DESIGN\.md') -and ($proRaw -match 'Anti-Slop') -and ($proRaw -match 'node-figma') -and ($bridgesRaw -match 'DESIGN\.md') -and ($bridgesRaw -match 'design-critic\.md') -and ($bridgesRaw -match 'node-figma')) `
+Assert-Test "pro/SKILL.md ve mcp_bridges.md DESIGN.md & Anti-Slop entegrasyonunu icermeli" `
+    (($proRaw -match 'DESIGN\.md') -and ($proRaw -match 'Anti-Slop') -and ($bridgesRaw -match 'DESIGN\.md') -and ($bridgesRaw -match 'design-critic\.md')) `
     "pro/SKILL.md veya mcp_bridges.md entegrasyonu eksik"
 
 Assert-Test "lite/SKILL.md ve vigiles-light/SKILL.md Anti-Slop & DESIGN.md hijyeni icermeli" `
@@ -199,31 +183,25 @@ Assert-Test "lite/SKILL.md ve vigiles-light/SKILL.md Anti-Slop & DESIGN.md hijye
     "lite veya vigiles-light icinde Anti-Slop/DESIGN.md yok"
 
 Assert-Test "KURALLAR.md [KURAL-022] korunmali ve [KURAL-023] Anti-Slop kuralini icermeli" `
-    (($kurallarRaw -match '\[KURAL-022\]') -and ($kurallarRaw -match '\[KURAL-023\]') -and ($kurallarRaw -match 'Anti-Slop') -and ($kurallarRaw -match 'DESIGN\.md') -and ($kurallarRaw -match 'node-figma') -and ($kurallarRaw -match 'design-critic\.md')) `
+    (($kurallarRaw -match '\[KURAL-022\]') -and ($kurallarRaw -match '\[KURAL-023\]') -and ($kurallarRaw -match 'Anti-Slop') -and ($kurallarRaw -match 'DESIGN\.md') -and ($kurallarRaw -match 'design-critic\.md')) `
     "KURALLAR.md icinde [KURAL-022] veya [KURAL-023] eksik"
 
 Assert-Test "KURALLAR.template.md [KURAL-022] korunmali ve [KURAL-023] Anti-Slop kuralini icermeli" `
-    (($kurallarTplRaw -match '\[KURAL-022\]') -and ($kurallarTplRaw -match '\[KURAL-023\]') -and ($kurallarTplRaw -match 'Anti-Slop') -and ($kurallarTplRaw -match 'DESIGN\.md') -and ($kurallarTplRaw -match 'node-figma') -and ($kurallarTplRaw -match 'design-critic\.md')) `
+    (($kurallarTplRaw -match '\[KURAL-022\]') -and ($kurallarTplRaw -match '\[KURAL-023\]') -and ($kurallarTplRaw -match 'Anti-Slop') -and ($kurallarTplRaw -match 'DESIGN\.md') -and ($kurallarTplRaw -match 'design-critic\.md')) `
     "KURALLAR.template.md icinde [KURAL-022] veya [KURAL-023] eksik"
 
 # ------------------------------------------------------------------------------
-# GRUP 4: sentinel_guard.ps1 node-figma Telemetri, UTF-8 BOM & Izolasyon
+# GRUP 4: sentinel_guard.ps1 DESIGN.md Izolasyon, UTF-8 BOM & Telemetrisizlik
 # ------------------------------------------------------------------------------
-Write-Host "`n[Grup 4: sentinel_guard.ps1 node-figma Telemetri, BOM & Izolasyon]" -ForegroundColor Yellow
+Write-Host "`n[Grup 4: sentinel_guard.ps1 DESIGN.md Izolasyon & UTF-8 BOM]" -ForegroundColor Yellow
 
 $sentinelPath = Join-Path $ws "core\scripts\sentinel_guard.ps1"
-$ensurePath = Join-Path $ws "core\scripts\ensure_live_mission_control.ps1"
-$hudHtmlPath = Join-Path $ws "core\templates\live_mission_control.html"
+$sessionHookPath = Join-Path $ws "core\scripts\vigiles_session_hook.ps1"
 
 $sentinelBytes = if (Test-Path $sentinelPath) { [System.IO.File]::ReadAllBytes($sentinelPath) } else { @() }
 $sentinelHasBom = ($sentinelBytes.Length -ge 3 -and $sentinelBytes[0] -eq 0xEF -and $sentinelBytes[1] -eq 0xBB -and $sentinelBytes[2] -eq 0xBF)
 Assert-Test "core/scripts/sentinel_guard.ps1 UTF-8 BOM (EF BB BF) ile kaydedilmis olmali" `
     $sentinelHasBom "Ilk 3 byte EF BB BF degil!"
-
-$hudHtmlRaw = Read-Utf8Text $hudHtmlPath
-Assert-Test "live_mission_control.html id='node-figma', id='badge-figma', DESIGN.md ve Anti-Slop icermeli" `
-    (($hudHtmlRaw -match 'id="node-figma"') -and ($hudHtmlRaw -match 'id="badge-figma"') -and ($hudHtmlRaw -match 'DESIGN\.md') -and ($hudHtmlRaw -match 'Anti-Slop')) `
-    "HUD HTML icinde node-figma / badge-figma veya DESIGN.md / Anti-Slop aciklamasi eksik"
 
 $runId = [System.Guid]::NewGuid().ToString("N").Substring(0, 8)
 $tempBase = Join-Path ([System.IO.Path]::GetTempPath()) "vigiles_antislop_test_$runId"
@@ -234,11 +212,10 @@ $designCmdDir = Join-Path $tempBase "design_slash_session"
 New-Item -ItemType Directory -Path $activeDir -Force | Out-Null
 New-Item -ItemType Directory -Path $inactiveDir -Force | Out-Null
 New-Item -ItemType Directory -Path $designCmdDir -Force | Out-Null
-[System.IO.File]::WriteAllText((Join-Path $activeDir ".vigiles_active"), "vigiles", [System.Text.Encoding]::UTF8)
+[System.IO.File]::WriteAllText((Join-Path $activeDir ".vigiles_active"), "PRO", [System.Text.Encoding]::UTF8)
 
 try {
-    # a) .vigiles_active VAR + write_file DESIGN.md -> node-figma & badge-figma
-    $resA = Invoke-HookJson -scriptPath $sentinelPath -stateDirToClean $activeDir -payloadObj @{
+    $resA = Invoke-HookJson -scriptPath $sentinelPath -payloadObj @{
         conversationId        = "antislop-a-$runId"
         artifactDirectoryPath = $activeDir
         workspacePaths        = @("C:\TestProj")
@@ -247,43 +224,11 @@ try {
             args = @{ Path = "C:\TestProj\DESIGN.md"; Content = "# TASARIM SOZLESMESI" }
         }
     }
-    $nodeA = if ($resA.State) { $resA.State.activeNode } else { "null" }
-    $badgeA = if ($resA.State -and $resA.State.badge) { $resA.State.badge.id } else { "null" }
-    Assert-Test "Simulasyon (a): .vigiles_active VAR + write_file DESIGN.md -> node-figma & badge-figma" `
-        (($resA.Stdout -match '"decision"\s*:\s*"allow"') -and ($nodeA -eq "node-figma") -and ($badgeA -eq "badge-figma")) `
-        "activeNode=$nodeA | badge.id=$badgeA"
+    $stateAExists = Test-Path (Join-Path $activeDir "live_state.json")
+    Assert-Test "Simulasyon (a): .vigiles_active VAR + write_file DESIGN.md -> allow ve telemetrisiz" `
+        (($resA.Stdout -match '"decision"\s*:\s*"allow"') -and (-not $stateAExists)) `
+        "Stdout=$($resA.Stdout) | live_state.json=$stateAExists"
 
-    # b) .vigiles_active VAR + edit_file nested DESIGN.md -> node-figma
-    $resB = Invoke-HookJson -scriptPath $sentinelPath -stateDirToClean $activeDir -payloadObj @{
-        conversationId        = "antislop-b-$runId"
-        artifactDirectoryPath = $activeDir
-        workspacePaths        = @("C:\TestProj")
-        toolCall              = @{
-            name = "edit_file"
-            args = @{ Path = "C:\TestProj\src\styles\DESIGN.md"; Target = "old"; Replacement = "new" }
-        }
-    }
-    $nodeB = if ($resB.State) { $resB.State.activeNode } else { "null" }
-    Assert-Test "Simulasyon (b): .vigiles_active VAR + edit_file C:\TestProj\src\styles\DESIGN.md -> node-figma" `
-        (($resB.Stdout -match '"decision"\s*:\s*"allow"') -and ($nodeB -eq "node-figma")) `
-        "activeNode=$nodeB"
-
-    # c) .vigiles_active VAR + read_file DESIGN.md -> node-architect (regresyon yok)
-    $resC = Invoke-HookJson -scriptPath $sentinelPath -stateDirToClean $activeDir -payloadObj @{
-        conversationId        = "antislop-c-$runId"
-        artifactDirectoryPath = $activeDir
-        workspacePaths        = @("C:\TestProj")
-        toolCall              = @{
-            name = "read_file"
-            args = @{ Path = "C:\TestProj\DESIGN.md" }
-        }
-    }
-    $nodeC = if ($resC.State) { $resC.State.activeNode } else { "null" }
-    Assert-Test "Simulasyon (c): .vigiles_active VAR + read_file DESIGN.md -> node-architect (regresyon yok)" `
-        (($resC.Stdout -match '"decision"\s*:\s*"allow"') -and ($nodeC -eq "node-architect")) `
-        "activeNode=$nodeC"
-
-    # d) .vigiles_active YOK + write_file DESIGN.md -> allow & live_state.json yok ([KURAL-019])
     $resD = Invoke-HookJson -scriptPath $sentinelPath -payloadObj @{
         conversationId        = "antislop-d-$runId"
         artifactDirectoryPath = $inactiveDir
@@ -294,12 +239,11 @@ try {
         }
     }
     $stateDExists = Test-Path (Join-Path $inactiveDir "live_state.json")
-    Assert-Test "Simulasyon (d): .vigiles_active YOK + write_file DESIGN.md -> allow & telemetri yok (KURAL-019)" `
+    Assert-Test "Simulasyon (b): .vigiles_active YOK + write_file DESIGN.md -> allow ve telemetri yok (KURAL-019)" `
         (($resD.Stdout -match '"decision"\s*:\s*"allow"') -and (-not $stateDExists)) `
         "Stdout=$($resD.Stdout) | live_state.json=$stateDExists"
 
-    # e) ensure_live_mission_control.ps1 + /design bir sayfa tasarla -> {} & .vigiles_active yok ([KURAL-019])
-    $resE = Invoke-HookJson -scriptPath $ensurePath -payloadObj @{
+    $resE = Invoke-HookJson -scriptPath $sessionHookPath -payloadObj @{
         lastUserInput         = "/design bir sayfa tasarla"
         conversationId        = "antislop-e-$runId"
         artifactDirectoryPath = $designCmdDir
@@ -307,7 +251,7 @@ try {
         invocationNum         = 1
     }
     $markerEExists = Test-Path (Join-Path $designCmdDir ".vigiles_active")
-    Assert-Test "Simulasyon (e): ensure_live_mission_control + /design -> {} & .vigiles_active olusmaz (KURAL-019)" `
+    Assert-Test "Simulasyon (c): vigiles_session_hook + /design -> {} & .vigiles_active olusmaz (KURAL-019)" `
         (($resE.Stdout -eq "{}") -and (-not $markerEExists)) `
         "Stdout=$($resE.Stdout) | .vigiles_active=$markerEExists"
 

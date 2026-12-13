@@ -1,0 +1,552 @@
+{
+  "version": "1.0",
+  "prunedDirs": [
+    ".git",
+    ".worktrees",
+    "node_modules",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".next",
+    ".nuxt",
+    ".output",
+    "dist",
+    "build",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    ".gradle",
+    ".dart_tool",
+    ".vs",
+    ".idea",
+    "coverage",
+    ".turbo",
+    ".parcel-cache",
+    ".svelte-kit"
+  ],
+  "protectedExceptions": [
+    ".env.example",
+    ".env.template",
+    ".env.sample",
+    "README.md",
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "tsconfig.json",
+    "requirements.txt",
+    "pyproject.toml",
+    "Cargo.toml",
+    "go.mod",
+    "pubspec.yaml"
+  ],
+  "profiles": [
+    {
+      "id": "common_security",
+      "name": "Güvenlik ve Gizli Anahtarlar",
+      "alwaysEvaluate": true,
+      "detectFiles": [],
+      "rules": [
+        {
+          "pattern": ".env",
+          "level": "critical",
+          "reason": "API anahtarları ve veritabanı parolaları gibi gizli ortam değişkenlerini içerir.",
+          "diskProbePatterns": [".env"]
+        },
+        {
+          "pattern": ".env.*",
+          "level": "critical",
+          "reason": "Ortam bazlı gizli yapılandırma dosyalarının (.local, .production vb.) sızmasını önler.",
+          "diskProbePatterns": [".env.*"],
+          "companionExceptions": ["!.env.example", "!.env.template", "!.env.sample"]
+        },
+        {
+          "pattern": "*.pem",
+          "level": "critical",
+          "reason": "Özel SSL/TLS sertifikaları ve kriptografik anahtar dosyaları depoya eklenmemelidir.",
+          "diskProbePatterns": ["*.pem"]
+        },
+        {
+          "pattern": "*.key",
+          "level": "critical",
+          "reason": "Özel şifreleme ve imzalama anahtarlarının kaynak kodla paylaşılmasını engeller.",
+          "diskProbePatterns": ["*.key"]
+        },
+        {
+          "pattern": "*.p12",
+          "level": "critical",
+          "reason": "Parola korumalı veya özel anahtarlı PKCS#12 sertifika paketlerini korur.",
+          "diskProbePatterns": ["*.p12"]
+        },
+        {
+          "pattern": "*.pfx",
+          "level": "critical",
+          "reason": "Windows ve .NET imzalama sertifikalarını içeren özel PFX dosyalarını gizler.",
+          "diskProbePatterns": ["*.pfx"]
+        },
+        {
+          "pattern": "secrets.json",
+          "level": "critical",
+          "reason": "Yerel gizli ayarlar ve kimlik bilgilerini barındıran JSON dosyasını korur.",
+          "diskProbePatterns": ["secrets.json"]
+        },
+        {
+          "pattern": "id_rsa",
+          "level": "critical",
+          "reason": "Özel SSH RSA anahtarının yanlışlıkla sürüm kontrolüne girmesini engeller.",
+          "diskProbePatterns": ["id_rsa"]
+        },
+        {
+          "pattern": "id_ed25519",
+          "level": "critical",
+          "reason": "Özel SSH Ed25519 anahtarının yanlışlıkla depoya gönderilmesini engeller.",
+          "diskProbePatterns": ["id_ed25519"]
+        }
+      ]
+    },
+    {
+      "id": "common_logs_db",
+      "name": "Günlükler, Geçici Dosyalar ve Yerel Veritabanları",
+      "alwaysEvaluate": true,
+      "detectFiles": [],
+      "rules": [
+        {
+          "pattern": "*.log",
+          "level": "recommended",
+          "reason": "Çalışma zamanı günlük dosyaları sürekli değişir ve gereksiz diff kirliliği üretir.",
+          "diskProbePatterns": ["*.log"]
+        },
+        {
+          "pattern": "*.tmp",
+          "level": "recommended",
+          "reason": "Araçlar veya testler tarafından üretilen geçici dosyalar depoda tutulmamalıdır.",
+          "diskProbePatterns": ["*.tmp"]
+        },
+        {
+          "pattern": "*.bak",
+          "level": "recommended",
+          "reason": "Editör ve betik yedek dosyaları kaynak kod geçmişini kirletir.",
+          "diskProbePatterns": ["*.bak"]
+        },
+        {
+          "pattern": "*.swp",
+          "level": "recommended",
+          "reason": "Vim ve benzeri editörlerin oluşturduğu geçici takas dosyalarını gizler.",
+          "diskProbePatterns": ["*.swp"]
+        },
+        {
+          "pattern": "*.sqlite",
+          "level": "recommended",
+          "reason": "Yerel SQLite veritabanları ikili dosya olarak şişmeye ve çakışmalara yol açar.",
+          "diskProbePatterns": ["*.sqlite"]
+        },
+        {
+          "pattern": "*.db",
+          "level": "recommended",
+          "reason": "Yerel geliştirme ve test veritabanı dosyalarının paylaşılmasını önler.",
+          "diskProbePatterns": ["*.db"]
+        }
+      ]
+    },
+    {
+      "id": "common_os_ide",
+      "name": "İşletim Sistemi ve Editör Artıkları",
+      "alwaysEvaluate": true,
+      "detectFiles": [],
+      "rules": [
+        {
+          "pattern": "Thumbs.db",
+          "level": "recommended",
+          "reason": "Windows küçük resim önbellek dosyası proje dışı sistem artığıdır.",
+          "diskProbePatterns": ["Thumbs.db"]
+        },
+        {
+          "pattern": "Desktop.ini",
+          "level": "recommended",
+          "reason": "Windows klasör görünüm ayarlarını tutan yerel sistem dosyasıdır.",
+          "diskProbePatterns": ["Desktop.ini"]
+        },
+        {
+          "pattern": ".DS_Store",
+          "level": "recommended",
+          "reason": "macOS Finder klasör öznitelik dosyası farklı geliştiricilerde çakışma yaratır.",
+          "diskProbePatterns": [".DS_Store"]
+        },
+        {
+          "pattern": ".vscode/",
+          "level": "optional",
+          "reason": "Kişisel VS Code editör ayarları ekipten ekibe değişebilir; istenirse paylaşılabilir.",
+          "diskProbePatterns": [".vscode/"]
+        },
+        {
+          "pattern": ".idea/",
+          "level": "optional",
+          "reason": "JetBrains IDE kişisel çalışma alanı ve dizin önbelleği dosyalarını içerir.",
+          "diskProbePatterns": [".idea/"]
+        }
+      ]
+    },
+    {
+      "id": "vigiles_runtime",
+      "name": "Vigiles Engine Çalışma Zamanı ve Raporlar",
+      "alwaysEvaluate": true,
+      "detectFiles": [],
+      "rules": [
+        {
+          "pattern": ".vigiles-raporlar/",
+          "level": "critical",
+          "reason": "Vigiles görsel rapor klasörü yerel inceleme içindir ve asla uzak depoya gönderilmemelidir.",
+          "diskProbePatterns": [".vigiles-raporlar/"]
+        },
+        {
+          "pattern": "*.vigiles-rapor.html",
+          "level": "critical",
+          "reason": "Oluşturulan tekil Vigiles HTML görsel raporları yerel çıktı olarak kalmalıdır.",
+          "diskProbePatterns": ["*.vigiles-rapor.html"]
+        },
+        {
+          "pattern": "scratch/",
+          "level": "recommended",
+          "reason": "Geçici deneme ve taslak betiklerin tutulduğu çalışma klasörüdür.",
+          "diskProbePatterns": ["scratch/"]
+        },
+        {
+          "pattern": ".system_generated/",
+          "level": "recommended",
+          "reason": "Sistem tarafından otomatik üretilen geçici günlük ve çıktıları gizler.",
+          "diskProbePatterns": [".system_generated/"]
+        }
+      ]
+    },
+    {
+      "id": "node_js",
+      "name": "Node.js / JavaScript / TypeScript",
+      "alwaysEvaluate": false,
+      "detectFiles": ["package.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "tsconfig.json"],
+      "rules": [
+        {
+          "pattern": "node_modules/",
+          "level": "critical",
+          "reason": "Binlerce bağımlılık dosyası içerir; paket kilidi üzerinden yeniden kurulmalıdır.",
+          "diskProbePatterns": ["node_modules/"]
+        },
+        {
+          "pattern": ".npm/",
+          "level": "recommended",
+          "reason": "Yerel npm önbellek ve günlük dizinini sürüm kontrolünden hariç tutar.",
+          "diskProbePatterns": [".npm/"]
+        },
+        {
+          "pattern": ".eslintcache",
+          "level": "recommended",
+          "reason": "ESLint artırımlı tarama önbellek dosyası geliştirici ortamına özgüdür.",
+          "diskProbePatterns": [".eslintcache"]
+        },
+        {
+          "pattern": "coverage/",
+          "level": "recommended",
+          "reason": "Test kapsam raporları her test çalıştırmasında yeniden üretilen çıktılardır.",
+          "diskProbePatterns": ["coverage/"]
+        },
+        {
+          "pattern": "dist/",
+          "level": "optional",
+          "reason": "Derlenmiş dağıtım çıktıları genellikle CI veya paketleme adımında üretilir.",
+          "diskProbePatterns": ["dist/"]
+        },
+        {
+          "pattern": "build/",
+          "level": "optional",
+          "reason": "Derleme çıktısı klasörü kaynak koddan türetildiği için hariç tutulabilir.",
+          "diskProbePatterns": ["build/"]
+        }
+      ]
+    },
+    {
+      "id": "nextjs_vite_nuxt",
+      "name": "Next.js / Vite / Nuxt / SvelteKit",
+      "alwaysEvaluate": false,
+      "detectFiles": ["next.config.*", "vite.config.*", "nuxt.config.*"],
+      "detectPackageKeywords": ["next", "vite", "nuxt", "@sveltejs/kit"],
+      "rules": [
+        {
+          "pattern": ".next/",
+          "level": "critical",
+          "reason": "Next.js derleme ve geliştirme sunucusu önbelleği çok büyük ve geçicidir.",
+          "diskProbePatterns": [".next/"]
+        },
+        {
+          "pattern": ".nuxt/",
+          "level": "critical",
+          "reason": "Nuxt tarafından otomatik üretilen geliştirme ve derleme çıktılarını gizler.",
+          "diskProbePatterns": [".nuxt/"]
+        },
+        {
+          "pattern": ".output/",
+          "level": "recommended",
+          "reason": "Nuxt/Nitro üretim derleme çıktı klasörünü hariç tutar.",
+          "diskProbePatterns": [".output/"]
+        },
+        {
+          "pattern": ".svelte-kit/",
+          "level": "recommended",
+          "reason": "SvelteKit tarafından otomatik üretilen tür ve derleme dosyalarını içerir.",
+          "diskProbePatterns": [".svelte-kit/"]
+        },
+        {
+          "pattern": ".turbo/",
+          "level": "recommended",
+          "reason": "Turborepo yerel görev önbellek ve günlük dosyalarını depodan uzak tutar.",
+          "diskProbePatterns": [".turbo/"]
+        },
+        {
+          "pattern": ".parcel-cache/",
+          "level": "recommended",
+          "reason": "Parcel paketleyicisinin yerel önbellek dizinini gizler.",
+          "diskProbePatterns": [".parcel-cache/"]
+        }
+      ]
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "alwaysEvaluate": false,
+      "detectFiles": ["requirements.txt", "pyproject.toml", "setup.py", "Pipfile"],
+      "rules": [
+        {
+          "pattern": ".venv/",
+          "level": "critical",
+          "reason": "Python sanal ortamı makineye özgü ikili ve paketleri barındırır.",
+          "diskProbePatterns": [".venv/"]
+        },
+        {
+          "pattern": "venv/",
+          "level": "critical",
+          "reason": "Yerel Python sanal ortam klasörünün depoya gönderilmesini engeller.",
+          "diskProbePatterns": ["venv/"]
+        },
+        {
+          "pattern": "__pycache__/",
+          "level": "critical",
+          "reason": "Python bayt kodu önbellek klasörleri çalışma zamanında otomatik oluşturulur.",
+          "diskProbePatterns": ["__pycache__/"]
+        },
+        {
+          "pattern": "*.pyc",
+          "level": "recommended",
+          "reason": "Derlenmiş Python bayt kodu dosyaları kaynak koddan bağımsız yeniden üretilir.",
+          "diskProbePatterns": ["*.pyc"]
+        },
+        {
+          "pattern": ".pytest_cache/",
+          "level": "recommended",
+          "reason": "Pytest test çalıştırıcı önbellek dizinini hariç tutar.",
+          "diskProbePatterns": [".pytest_cache/"]
+        },
+        {
+          "pattern": ".mypy_cache/",
+          "level": "recommended",
+          "reason": "Mypy statik tip denetleyicisinin yerel önbellek dosyalarını gizler.",
+          "diskProbePatterns": [".mypy_cache/"]
+        },
+        {
+          "pattern": ".ruff_cache/",
+          "level": "recommended",
+          "reason": "Ruff linter/formatter yerel önbellek klasörünü hariç tutar.",
+          "diskProbePatterns": [".ruff_cache/"]
+        },
+        {
+          "pattern": "*.egg-info/",
+          "level": "recommended",
+          "reason": "Python paketleme meta veri klasörü kurulum sırasında otomatik üretilir.",
+          "diskProbePatterns": ["*.egg-info/"]
+        },
+        {
+          "pattern": "dist/",
+          "level": "optional",
+          "reason": "Oluşturulan wheel ve tar.gz paket dağıtım çıktılarını hariç tutar.",
+          "diskProbePatterns": ["dist/"]
+        }
+      ]
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET / C# / F#",
+      "alwaysEvaluate": false,
+      "detectFiles": ["*.csproj", "*.sln", "*.fsproj"],
+      "rules": [
+        {
+          "pattern": "bin/",
+          "level": "critical",
+          "reason": ".NET derleme çıktı ikilileri (DLL/EXE) her derlemede yeniden oluşturulur.",
+          "diskProbePatterns": ["bin/"]
+        },
+        {
+          "pattern": "obj/",
+          "level": "critical",
+          "reason": "MSBuild ara nesne dosyaları ve NuGet geri yükleme artefaktlarını içerir.",
+          "diskProbePatterns": ["obj/"]
+        },
+        {
+          "pattern": ".vs/",
+          "level": "recommended",
+          "reason": "Visual Studio kullanıcıya özel önbellek ve çalışma alanı durumunu tutar.",
+          "diskProbePatterns": [".vs/"]
+        },
+        {
+          "pattern": "*.user",
+          "level": "recommended",
+          "reason": "Geliştiriciye özgü Visual Studio proje ayarlarını paylaşmaktan kaçınır.",
+          "diskProbePatterns": ["*.user"]
+        }
+      ]
+    },
+    {
+      "id": "java_android",
+      "name": "Java / Kotlin / Android",
+      "alwaysEvaluate": false,
+      "detectFiles": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle*"],
+      "rules": [
+        {
+          "pattern": "target/",
+          "level": "critical",
+          "reason": "Maven derleme ve paketleme çıktıları kaynak koddan yeniden üretilir.",
+          "diskProbePatterns": ["target/"]
+        },
+        {
+          "pattern": ".gradle/",
+          "level": "critical",
+          "reason": "Yerel Gradle önbellek ve kilit dosyalarını sürüm kontrolünden çıkarır.",
+          "diskProbePatterns": [".gradle/"]
+        },
+        {
+          "pattern": "build/",
+          "level": "recommended",
+          "reason": "Gradle derleme çıktı klasörünü ve ara dosyaları gizler.",
+          "diskProbePatterns": ["build/"]
+        },
+        {
+          "pattern": "local.properties",
+          "level": "critical",
+          "reason": "Yerel Android SDK yolları ve imza anahtarı ayarlarını içerir.",
+          "diskProbePatterns": ["local.properties"]
+        },
+        {
+          "pattern": "*.apk",
+          "level": "optional",
+          "reason": "Derlenmiş büyük Android kurulum paketlerinin depoyu şişirmesini önler.",
+          "diskProbePatterns": ["*.apk"]
+        },
+        {
+          "pattern": "*.aab",
+          "level": "optional",
+          "reason": "Derlenmiş büyük Android App Bundle dosyalarının depoya girmesini önler.",
+          "diskProbePatterns": ["*.aab"]
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "name": "Rust / Cargo",
+      "alwaysEvaluate": false,
+      "detectFiles": ["Cargo.toml"],
+      "rules": [
+        {
+          "pattern": "target/",
+          "level": "critical",
+          "reason": "Cargo derleme çıktıları ve ara bağımlılıklar çok yüksek disk alanı kaplar.",
+          "diskProbePatterns": ["target/"]
+        },
+        {
+          "pattern": "**/*.rs.bk",
+          "level": "recommended",
+          "reason": "rustfmt ve editörlerin ürettiği yedek Rust dosyalarını hariç tutar.",
+          "diskProbePatterns": ["*.rs.bk"]
+        }
+      ]
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "alwaysEvaluate": false,
+      "detectFiles": ["go.mod"],
+      "rules": [
+        {
+          "pattern": "bin/",
+          "level": "recommended",
+          "reason": "Derlenen yerel Go çalıştırılabilir ikili dosyalarını gizler.",
+          "diskProbePatterns": ["bin/"]
+        },
+        {
+          "pattern": "*.exe",
+          "level": "optional",
+          "reason": "Windows ortamında derlenen yerel çalıştırılabilir dosyaları hariç tutar.",
+          "diskProbePatterns": ["*.exe"]
+        },
+        {
+          "pattern": "coverage.out",
+          "level": "recommended",
+          "reason": "Go test kapsam profili çıktısı her çalıştırmada yeniden oluşturulur.",
+          "diskProbePatterns": ["coverage.out"]
+        }
+      ]
+    },
+    {
+      "id": "flutter_dart",
+      "name": "Flutter / Dart",
+      "alwaysEvaluate": false,
+      "detectFiles": ["pubspec.yaml"],
+      "rules": [
+        {
+          "pattern": ".dart_tool/",
+          "level": "critical",
+          "reason": "Dart paket çözümleme ve araç önbelleği makineye özgüdür.",
+          "diskProbePatterns": [".dart_tool/"]
+        },
+        {
+          "pattern": "build/",
+          "level": "critical",
+          "reason": "Flutter platform derleme çıktıları çok büyük olup yeniden üretilebilir.",
+          "diskProbePatterns": ["build/"]
+        },
+        {
+          "pattern": ".flutter-plugins",
+          "level": "recommended",
+          "reason": "Flutter tarafından otomatik üretilen eklenti eşleme dosyasıdır.",
+          "diskProbePatterns": [".flutter-plugins"]
+        },
+        {
+          "pattern": ".flutter-plugins-dependencies",
+          "level": "recommended",
+          "reason": "Flutter tarafından otomatik üretilen eklenti bağımlılık dosyasıdır.",
+          "diskProbePatterns": [".flutter-plugins-dependencies"]
+        }
+      ]
+    },
+    {
+      "id": "docker",
+      "name": "Docker / Compose",
+      "alwaysEvaluate": false,
+      "detectFiles": ["Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yaml"],
+      "rules": [
+        {
+          "pattern": "docker-compose.override.yml",
+          "level": "recommended",
+          "reason": "Geliştiricinin yerel Docker Compose geçersiz kılma ayarlarını korur.",
+          "diskProbePatterns": ["docker-compose.override.yml"]
+        },
+        {
+          "pattern": ".docker/",
+          "level": "recommended",
+          "reason": "Yerel Docker yapılandırma ve geçici kimlik önbelleğini hariç tutar.",
+          "diskProbePatterns": [".docker/"]
+        }
+      ]
+    }
+  ]
+}
