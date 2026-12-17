@@ -89,5 +89,15 @@
                 ]
             }
         ]
+    },
+    "context-token-meter": {
+        "enabled": true,
+        "PostInvocation": [
+            {
+                "type": "command",
+                "command": "python -S \"%USERPROFILE%\\.gemini\\config\\scripts\\context_token_meter.py\"",
+                "timeout": 5
+            }
+        ]
     }
 }

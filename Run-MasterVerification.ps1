@@ -27,6 +27,7 @@ $suites = @(
     "tests\Test-ContextSelectArchitecture.ps1",
     "tests\Test-VisualReportSystem.ps1",
     "tests\Test-GitignoreAdvisor.ps1",
+    "tests\Test-ContextTokenMeter.ps1",
     "tests\Chaos-ParallelProSessions.ps1"
 )
 
