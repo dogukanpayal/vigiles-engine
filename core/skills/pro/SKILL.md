@@ -3,9 +3,9 @@ name: pro
 description: >-
   Activates the Vigiles Engine Protocol for high-leverage software architecture,
   autonomous TDD/closed-loop execution, subagent orchestration, and strict code quality.
-  Triggered explicitly ONLY when the user types /pro or explicitly asks to activate
+  Triggered explicitly ONLY when the user types /pro or /p, or explicitly asks to activate
   'pro mode', 'vigiles mode', 'veteran mode', 'power mode', or 'architect mode'. NEVER self-activate for
-  general programming or standard requests without an explicit /pro command.
+  general programming or standard requests without an explicit /pro or /p command.
 ---
 
 # Vigiles Engine Protocol (VEP) — Kurşungeçirmez Otonom Yazılım Şirketi
@@ -154,3 +154,7 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
    - Sistem asla kendi kendine `git add`, `git commit` veya `git push` yapamaz. İş bittiğinde kullanıcıya "Dağıtıma Hazır" bildirimi sunulur; kullanıcı `/pushprep` ile dosyaları önizleyip `/pushremove` / `/pushadd` ile düzenledikten sonra `/push` komutuyla yalnızca onaylı dosyaları GitHub'a gönderir.
 5. **Evrensel Sıkışan Komut Kalkanı (`command-watchdog`)**:
    - Tüm `run_command` çağrıları non-interactive (`vitest run`, `CI=true`, `git commit -m`) olmalı; canlı sunucular `IsDaemon: true` ile başlatılmalıdır. Eksik `NotificationTimeoutSeconds` alanları otomatik doldurulur ve donan süreç ağaçları Akıllı Nabız Ölçer (`invoke_with_timeout.ps1`) ile OS seviyesinde kesilir.
+6. **Yalın `/pro` Varsayılanı (Planı Doğrudan Uygula)**:
+   - Komutun yanına ek talimat veya kısıt yazıldığında (`/pro ...`) mevcut davranış hiç değişmeden aynen uygulanır.
+   - Kullanıcı yalnızca `/pro` (veya `/p`, `/vigiles`) yazdığında sohbette üzerinde mutabık kalınmış güncel, tek ve net bir plan varsa (örneğin az önce `/planner` ile üretilmiş güncel `implementation_plan.md` veya son mesajlarda kesinleşen tek somut plan), bunu *"Tamamdır, bu planı uygula"* talimatı sayarak ek onay beklemeden uygulamaya geçilir.
+   - **Eski Plan & Belirsizlik Koruması:** Uzun sohbetlerde daha önce tamamlanmış eski bir `implementation_plan.md` güncel bağlamla ilgisizse körü körüne yeniden uygulanmaz. Yeni/boş sohbette veya henüz karara bağlanmamış çok seçenekli tartışmalarda ise tahmin yürütmeden kısa ve net şekilde ne uygulanacağı sorulur (somut seçenekler varsa `ask_question` kullanılır).

@@ -117,7 +117,7 @@ try {
         conversationId = $cid1
         artifactDirectoryPath = $art1
         workspacePaths = @($repoA)
-        invocationNum = 1
+        invocationNum = 0
     }
     $missionFile1 = Join-Path $tempCfg "state\missions\$cid1.json"
     $globalActiveExists = Test-Path (Join-Path $tempCfg "active_mission.json")
@@ -134,7 +134,7 @@ try {
         conversationId = $cidB
         artifactDirectoryPath = $artProjB
         workspacePaths = @($repoB)
-        invocationNum = 1
+        invocationNum = 0
     }
     $sessPtrB = Get-Content -Raw -Encoding UTF8 (Join-Path $artProjB ".vigiles_session") | ConvertFrom-Json
     Assert-Test "3. Farkli projede (RepoB) paralel /pro da MAIN_TREE olmali (sifir gereksiz worktree)" `
@@ -148,7 +148,7 @@ try {
         conversationId = $cid2
         artifactDirectoryPath = $art2
         workspacePaths = @($repoA)
-        invocationNum = 1
+        invocationNum = 0
     }
     $wtMarker2Path = Join-Path $art2 ".vigiles_worktree"
     $wtPtr2 = if (Test-Path $wtMarker2Path) { Get-Content -Raw -Encoding UTF8 $wtMarker2Path | ConvertFrom-Json } else { $null }
@@ -274,7 +274,7 @@ try {
         conversationId = $cid3
         artifactDirectoryPath = $art3
         workspacePaths = @($repoA)
-        invocationNum = 1
+        invocationNum = 0
     }
     $s1After = Get-Content -Raw -Encoding UTF8 $sessPtr1.sessionFile | ConvertFrom-Json
     $s3Ptr = Get-Content -Raw -Encoding UTF8 (Join-Path $art3 ".vigiles_session") | ConvertFrom-Json
@@ -291,7 +291,7 @@ try {
         conversationId = $cid4
         artifactDirectoryPath = $art4
         workspacePaths = @($repoA)
-        invocationNum = 1
+        invocationNum = 0
     }
     $wt4Ptr = Get-Content -Raw -Encoding UTF8 (Join-Path $art4 ".vigiles_worktree") | ConvertFrom-Json
     "MAIN_SAME_LINE_EDIT`nconflict line 2" | Set-Content -Encoding UTF8 (Join-Path $repoA "conflict.txt")
@@ -307,6 +307,26 @@ try {
     Assert-Test "12. Ayni satir cakismasinda ExitCode 3 donmeli, main bozulmamali ve /merge --abort temizlemeli" `
         ($confExit -eq 3 -and $mainConflictText -match 'MAIN_SAME_LINE_EDIT' -and $mainConflictText -notmatch '<<<<<<<' -and $abortExit -eq 0 -and -not (Test-Path $wt4Ptr.worktreePath)) `
         "ConfExit=$confExit | AbortExit=$abortExit | WtExists=$(Test-Path $wt4Ptr.worktreePath)"
+
+    # TEST 14: Paralel oturumda yalin '/pro' hem WORKTREE AKTIF hem VIGILES YALIN KOMUT VARSAYILANI birlesik enjekte etmeli
+    $cidBareWt = "chat-projB-bare-002"
+    $artBareWt = Join-Path $tempBase "art_projB_bare"
+    New-Item -ItemType Directory -Path $artBareWt -Force | Out-Null
+    $bareWtOut = Invoke-HookStdin $ensureScript @{
+        lastUserInput = "/pro"
+        conversationId = $cidBareWt
+        artifactDirectoryPath = $artBareWt
+        workspacePaths = @($repoB)
+        invocationNum = 0
+    }
+    $bareWtParsed = $null
+    try { $bareWtParsed = $bareWtOut | ConvertFrom-Json } catch {}
+    $bareWtMsg = if ($bareWtParsed -and $bareWtParsed.injectSteps -and $bareWtParsed.injectSteps.Count -eq 1 -and $bareWtParsed.injectSteps[0].systemMessage) {
+        [string]$bareWtParsed.injectSteps[0].systemMessage.systemMessage
+    } else { "" }
+    Assert-Test "13. Paralel oturumda yalin '/pro' tek systemMessage icinde hem WORKTREE AKTIF hem VIGILES YALIN KOMUT VARSAYILANI dondurmeli" `
+        (($bareWtMsg -match 'WORKTREE AKTIF') -and ($bareWtMsg -match 'VIGILES YALIN KOMUT VARSAYILANI') -and ($bareWtMsg -match 'Tamamdir, bu plani uygula')) `
+        "Steps=$($bareWtParsed.injectSteps.Count) | HasWorktree=$($bareWtMsg -match 'WORKTREE AKTIF') | HasBare=$($bareWtMsg -match 'VIGILES YALIN KOMUT VARSAYILANI')"
 
 } catch {
     Assert-Test "Beklenmeyen Test Hatasi Olmamali" $false $_.Exception.Message

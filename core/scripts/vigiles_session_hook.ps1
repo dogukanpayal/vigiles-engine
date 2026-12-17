@@ -20,8 +20,9 @@ try {
     exit 0
 }
 
-# Multi-turn icinde gereksiz tekrar calismayi engelle (Yalnizca kullanici komutunun ilk adiminda calis)
-if ($payload.invocationNum -and [int]$payload.invocationNum -gt 1) {
+# Multi-turn icinde gereksiz tekrar calismayi engelle (Yalnizca kullanici komutunun ilk model cagrisinda calis)
+$invNum = 0
+if ($null -ne $payload.invocationNum -and [int]::TryParse([string]$payload.invocationNum, [ref]$invNum) -and $invNum -gt 0) {
     Write-Output "{}"
     exit 0
 }
@@ -37,16 +38,19 @@ if ([string]::IsNullOrWhiteSpace($artifactDir) -and -not [string]::IsNullOrWhite
 }
 
 # Vigiles Izolasyon Filtresi:
-# /think, /thinkdeep & /planner salt-okunur modlarinda Vigiles kesinlikle tetiklenmez.
-$isThinkMode = ($userInput -match '^\s*/(thinkdeep|think|mind|sor|planner)(\s|$)')
+# /think, /thinkdeep, /planner & /summary salt-okunur modlarinda Vigiles kesinlikle tetiklenmez.
+$isThinkMode = ($userInput -match '^\s*/(thinkdeep|t|think|mind|sor|planner|summary)(\s|$)')
 $isProCommand = (-not $isThinkMode) -and (
-    $userInput -match '^\s*/(pro|vigiles)(\s|$)' -or
+    $userInput -match '^\s*/(pro|p|vigiles)(\s|$)' -or
     $userInput -match '\b(pro mode|vigiles mode|vigiles engine|veteran mode|power mode|architect mode)\b'
 )
 $isLiteCommand = (-not $isThinkMode) -and (
-    $userInput -match '^\s*/(vigiles-light|v-light|lite)(\s|$)' -or
+    $userInput -match '^\s*/(vigiles-light|v-light|lite|l)(\s|$)' -or
     $userInput -match '\bvigiles light\b'
 )
+$isBareProCommand = (-not $isThinkMode) -and ($userInput -match '\A\s*/(pro|p|vigiles)\s*\z')
+$isBareLiteCommand = (-not $isThinkMode) -and ($userInput -match '\A\s*/(vigiles-light|v-light|lite|l)\s*\z')
+$isBareVigilesCommand = $isBareProCommand -or $isBareLiteCommand
 $isVigiles = $isProCommand -or $isLiteCommand
 
 if (-not $isVigiles) {
@@ -158,12 +162,23 @@ if ($isProCommand -and -not [string]::IsNullOrWhiteSpace($wsPrimaryPath) -and (T
 
 Write-IsolatedMissionRecord -missionsDir $missionsStateDir -cid $conversationId -record $isolatedMission
 
+$injectParts = [System.Collections.Generic.List[string]]::new()
 if (-not [string]::IsNullOrWhiteSpace($proInjectMessage)) {
+    $injectParts.Add($proInjectMessage)
+}
+if ($isBareVigilesCommand) {
+    $modeLabel = if ($isBareProCommand) { "/pro" } else { "/lite" }
+    $bareInjectMessage = "[VIGILES YALIN KOMUT VARSAYILANI]: Kullanici ek metin yazmadan yalnizca $modeLabel komutu gonderdi. (1) Sohbette uzerinde mutabik kalinmis guncel, tek ve net bir plan varsa (ornegin son /planner ciktisi ve ona ait guncel implementation_plan.md veya son mesajlarda kesinlesen tek plan), bunu 'Tamamdir, bu plani uygula' talimati say ve dogrudan $modeLabel protokoluyle uygulamaya basla. (2) Uzun sohbette onceki bitmis eski bir implementation_plan.md dosyasini guncel baglamla ilgisizse tekrar uygulama. (3) Ortada henuz netlesmis bir plan yoksa (yeni/bos sohbet veya secilmemis coklu secenekler varsa) tahmin yurutup dosya degistirme; kisa ve net bicimde ne uygulanacagini sor (somut secenekler varsa ask_question kullan)."
+    $injectParts.Add($bareInjectMessage)
+}
+
+if ($injectParts.Count -gt 0) {
+    $combinedInjectMessage = ($injectParts -join "`n`n")
     $proResp = @{
         injectSteps = @(
             @{
                 systemMessage = @{
-                    systemMessage = $proInjectMessage
+                    systemMessage = $combinedInjectMessage
                 }
             }
         )

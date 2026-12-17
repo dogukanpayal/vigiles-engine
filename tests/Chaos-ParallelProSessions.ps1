@@ -72,7 +72,7 @@ try {
             conversationId = $cid
             artifactDirectoryPath = $art
             workspacePaths = @($repo)
-            invocationNum = 1
+            invocationNum = 0
         } | ConvertTo-Json -Depth 5 -Compress)
 
         $pinfo = New-Object System.Diagnostics.ProcessStartInfo

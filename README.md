@@ -128,7 +128,7 @@ Vigiles Engine sisteminde **Sıfır Otomatik Git Prensibi (Zero Auto-Git)** geç
 ---
 
 ├── core/                                      # Küresel Sistem Bileşenleri
-│   ├── skills/                                # Pro (/pro), Gitignore (/gitignore), Rapor (/rapor), Merge (/merge), ChatDiff (/chatdiff), ThinkDeep, Planner, Think, Design, Lite, Push
+│   ├── skills/                                # Pro (/pro), Gitignore (/gitignore), Rapor (/rapor), Merge (/merge), ChatDiff (/chatdiff), ThinkDeep, Planner, Summary, Think, Design, Lite, Push
 │   │   └── design/                            # Anti-Slop UI Tasarım Disiplini & references/anti_slop_catalog.md
 │   ├── templates/                             # Tek Kaynak Şablonlar (Görsel Rapor, Tasarım Sözleşmesi, gitignore_profiles.json)
 │   │   └── DESIGN.template.md                 # Proje Bazlı Tasarım Sözleşmesi (DESIGN.md) Şablonu
@@ -159,6 +159,7 @@ Antigravity ortamınızı tam donanımlı bir Ar-Ge ve Yazılım Fabrikasına d�
 | **Think (Hızlı Düşünce)** | `/think` | Kısa, sade, jargonsuz fikir netleştirme (Salt-Okunur Kanca) | ❌ **ASLA (Sıfır Mutasyon)** | 0 / `research` |
 | **ThinkDeep (Consilium)** | `/thinkdeep` | Derin araştırma, artı/eksi kıyaslaması, risk analizi ve sistem röntgeni (**plansız**) | ❌ **ASLA (Sıfır Mutasyon)** | Salt-Okunur (`research` / `browser`) |
 | **Planner (Uygulama Planı)** | `/planner` | Değişecek dosyalar, fazlandırılmış uygulama planı ve `/lite` veya `/pro` önerisi | ❌ **ASLA (Sıfır Mutasyon)** | Salt-Okunur (`research` / `browser`) |
+| **Summary (Hızlı Özet)** | `/summary` | Önceki yanıtı (veya belirtilen kapsamı) en fazla 20–25 satırda sıfır araçla sade Türkçeyle özetler | ❌ **ASLA (Sıfır Mutasyon & Sıfır-Araç)** | 0 |
 | **Design (Anti-Slop UI Disiplini)** | `/design` *(veya `/ui`, `/anti-slop`)* | 4 satırlık Tasarım Tezi, klişe kara listesi, `DESIGN.md` sözleşmesi, WCAG AA & Takas Testi *(Backend/CLI'da 0 kota)* | 🎨 UI Tasarım & `DESIGN.md` Sözleşmesi | 0 (`design-critic` `/pro` içinde) |
 | **Vigiles Pro (Ağır İnşaat)** | `/pro` | Sıfırdan modül inşası, ağır refactor, TDD kapalı döngü, Kaos testi, Bağımsız Yargıç onayı | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
 | **Vigiles Light (Cerrahi Hız)** | `/lite` | Hızlı bugfix, CSS/Tailwind rötüşları, <30s müdahale, hedefli tekil sanity test | ✅ Evet (Nokta Atışı Cerrahi) | 0 |

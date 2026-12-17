@@ -32,6 +32,10 @@ You are operating under the **Vigiles Light Protocol (VLP)**. In this mode, you 
    - **🎨 Anti-Slop UI Hijyeni**: UI/CSS rötuşlarında projede `DESIGN.md` varsa tokenlarına uy; yoksa klişe mor gradient, varsayılan kart çorbası veya rastgele emoji ikonlar üretmeden temiz, kontrastlı ve erişilebilir CSS/Tailwind yaz.
    - **⏱️ Sıkışmayan Terminal (`command-watchdog`)**: Tüm doğrulama komutları tek seferlik/non-interactive (`vitest run`, `--watchAll=false`) çalıştırılır; canlı sunucu gerekiyorsa `IsDaemon: true` verilir ve sıkışan komutlar OS süreç giyotiniyle otomatik kesilir.
    - **🔀 Sıfır Otomatik Git**: Sistem asla kendi kendine `git commit` veya `git push` yapmaz. İş bittiğinde kullanıcıya `/push` hatırlatması yapılır.
+5. **Yalın `/lite` Varsayılanı (Planı Doğrudan Uygula)**:
+   - Komutun yanına ek talimat yazıldığında (`/lite ...`) mevcut davranış aynen korunur.
+   - Kullanıcı yalnızca `/lite` (veya `/l`, `/vigiles-light`, `/v-light`) yazdığında sohbette üzerinde anlaşılmış güncel, tek ve net bir plan varsa (örneğin son `/planner` çıktısı veya netleşmiş tek somut düzeltme), bunu *"Tamamdır, bu planı uygula"* talimatı sayarak doğrudan 3 satırlık mikro-planla uygulamaya geçilir.
+   - **Eski Plan & Belirsizlik Koruması:** Önceki tamamlanmış eski bir `implementation_plan.md` güncel bağlamla ilgisizse tekrar uygulanmaz. Yeni/boş sohbette veya henüz karara bağlanmamış seçenekler varken tahmin yürütülüp dosya değiştirilmez; kısaca ne uygulanacağı sorulur (somut seçenekler varsa `ask_question` kullanılır).
 
 ---
 

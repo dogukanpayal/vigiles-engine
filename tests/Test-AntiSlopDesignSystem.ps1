@@ -248,7 +248,7 @@ try {
         conversationId        = "antislop-e-$runId"
         artifactDirectoryPath = $designCmdDir
         workspacePaths        = @("C:\TestProj")
-        invocationNum         = 1
+        invocationNum         = 0
     }
     $markerEExists = Test-Path (Join-Path $designCmdDir ".vigiles_active")
     Assert-Test "Simulasyon (c): vigiles_session_hook + /design -> {} & .vigiles_active olusmaz (KURAL-019)" `

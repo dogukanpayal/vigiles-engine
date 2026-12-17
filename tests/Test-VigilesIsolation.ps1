@@ -72,7 +72,7 @@ try {
         lastUserInput = "Merhaba bu fonksiyonu aciklar misin?"
         conversationId = "test-plain-chat"
         artifactDirectoryPath = $tempNonVigiles
-        invocationNum = 1
+        invocationNum = 0
     }
     $marker1 = Test-Path (Join-Path $tempNonVigiles ".vigiles_active")
     Assert-Test "1. Normal sohbette {} donmeli ve .vigiles_active olusmamali" `
@@ -84,25 +84,25 @@ try {
         lastUserInput = "/plan yeni bir e-ticaret sitesi tasarlayalim"
         conversationId = "test-plan-chat"
         artifactDirectoryPath = $tempPlan
-        invocationNum = 1
+        invocationNum = 0
     }
     $res2b = Invoke-HookWithStdin $sessionHook @{
         lastUserInput = "/thinkdeep mimariyi analiz et"
         conversationId = "test-thinkdeep-chat"
         artifactDirectoryPath = $tempThinkDeep
-        invocationNum = 1
+        invocationNum = 0
     }
     $res2c = Invoke-HookWithStdin $sessionHook @{
         lastUserInput = "/live"
         conversationId = "test-live-removed"
         artifactDirectoryPath = $tempLive
-        invocationNum = 1
+        invocationNum = 0
     }
     $res2d = Invoke-HookWithStdin $sessionHook @{
         lastUserInput = "/planner pro mode gecisi icin uygulama plani hazirla"
         conversationId = "test-planner-chat"
         artifactDirectoryPath = $tempPlanner
-        invocationNum = 1
+        invocationNum = 0
     }
     $marker2 = (Test-Path (Join-Path $tempPlan ".vigiles_active")) -or
                (Test-Path (Join-Path $tempPlanner ".vigiles_active")) -or
@@ -119,7 +119,7 @@ try {
         lastUserInput = "/pro mikroservis mimarisi ve testleri kur"
         conversationId = "test-pro-isolated"
         artifactDirectoryPath = $tempPro
-        invocationNum = 1
+        invocationNum = 0
     }
     $proVigiles = Test-Path (Join-Path $tempPro ".vigiles_active")
     $proMarkerVal = if ($proVigiles) { (Get-Content -Raw -Encoding UTF8 (Join-Path $tempPro ".vigiles_active")).Trim() } else { "" }
@@ -138,7 +138,7 @@ try {
         lastUserInput = "/lite CSS padding hatasini duzelt"
         conversationId = "test-lite-isolated"
         artifactDirectoryPath = $tempLite
-        invocationNum = 1
+        invocationNum = 0
     }
     $liteVigiles = Test-Path (Join-Path $tempLite ".vigiles_active")
     $liteMarkerVal = if ($liteVigiles) { (Get-Content -Raw -Encoding UTF8 (Join-Path $tempLite ".vigiles_active")).Trim() } else { "" }
@@ -251,6 +251,290 @@ try {
     Assert-Test "8. Port 9999 kapali olmali ve tum canli telemetri + heartbeat kalintilari sistemden tamamen silinmis olmali" `
         ((-not $port9999Open) -and ($existingCoreTelemetry.Count -eq 0) -and ($existingGlobalTelemetry.Count -eq 0) -and $noLiveHookKey -and ($null -eq $hbTask) -and (-not $hasHb)) `
         "Port9999=$port9999Open | CoreLeft=$($existingCoreTelemetry -join ',') | GlobalLeft=$($existingGlobalTelemetry -join ',') | HooksClean=$noLiveHookKey"
+
+    # TEST 9: Yalin /pro, /lite ve takma adlar -> injectSteps[0].systemMessage.systemMessage + .vigiles_active uretmeli
+    $bareCases = @(
+        @{ Input = "/pro";           Mode = "PRO";  Label = "/pro";  Dir = "bare_pro" },
+        @{ Input = "  /pro  ";       Mode = "PRO";  Label = "/pro";  Dir = "bare_pro_ws" },
+        @{ Input = "/p";             Mode = "PRO";  Label = "/pro";  Dir = "bare_p" },
+        @{ Input = "/vigiles";       Mode = "PRO";  Label = "/pro";  Dir = "bare_vigiles" },
+        @{ Input = "/lite";          Mode = "LITE"; Label = "/lite"; Dir = "bare_lite" },
+        @{ Input = "/l";             Mode = "LITE"; Label = "/lite"; Dir = "bare_l" },
+        @{ Input = "/vigiles-light"; Mode = "LITE"; Label = "/lite"; Dir = "bare_vl" },
+        @{ Input = "/v-light";       Mode = "LITE"; Label = "/lite"; Dir = "bare_vlight" }
+    )
+    $bareAllOk = $true
+    $bareDetails = @()
+    foreach ($bc in $bareCases) {
+        $bcArt = Join-Path $tempBase $bc.Dir
+        New-Item -ItemType Directory -Path $bcArt -Force | Out-Null
+        $bcOut = Invoke-HookWithStdin $sessionHook @{
+            lastUserInput = $bc.Input
+            conversationId = "test-$($bc.Dir)"
+            artifactDirectoryPath = $bcArt
+            invocationNum = 0
+        }
+        $bcObj = $null
+        try { $bcObj = $bcOut | ConvertFrom-Json } catch {}
+        $bcMsg = if ($bcObj -and $bcObj.injectSteps -and $bcObj.injectSteps.Count -eq 1 -and $bcObj.injectSteps[0].systemMessage) {
+            [string]$bcObj.injectSteps[0].systemMessage.systemMessage
+        } else { "" }
+        $bcMarker = if (Test-Path (Join-Path $bcArt ".vigiles_active")) {
+            (Get-Content -Raw -Encoding UTF8 (Join-Path $bcArt ".vigiles_active")).Trim()
+        } else { "" }
+        $bcOk = ($bcMsg -match '\[VIGILES YALIN KOMUT VARSAYILANI\]') -and
+                ($bcMsg.Contains($bc.Label)) -and
+                ($bcMsg -match 'Tamamdir, bu plani uygula') -and
+                ($bcMsg -match 'eski bir implementation_plan\.md') -and
+                ($bcMsg -match 'tahmin yurutup dosya degistirme') -and
+                ($bcMarker -eq $bc.Mode)
+        if (-not $bcOk) {
+            $bareAllOk = $false
+            $bareDetails += "$($bc.Input)=>Marker:$bcMarker,HasMsg:$(-not [string]::IsNullOrWhiteSpace($bcMsg))"
+        }
+    }
+    Assert-Test "9. Yalin /pro, /lite ve takma adlarda gecerli injectSteps sistem mesaji ve .vigiles_active olusmali" `
+        $bareAllOk `
+        $(if ($bareAllOk) { "8/8 yalin komut basarili" } else { "Hatalar: $($bareDetails -join '; ')" })
+
+    # TEST 10: Tekil enjeksiyon (invocationNum >= 1 => {}), metinli/bayrakli sinirlar, UTF-8 BOM ve pro/SKILL.md kontrolu
+    $dup1 = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/pro"
+        conversationId = "test-bare_pro"
+        artifactDirectoryPath = (Join-Path $tempBase "bare_pro")
+        invocationNum = 1
+    }
+    $dup2 = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/lite"
+        conversationId = "test-bare_lite"
+        artifactDirectoryPath = (Join-Path $tempBase "bare_lite")
+        invocationNum = 2
+    }
+    $dup3 = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/p"
+        conversationId = "test-bare_p"
+        artifactDirectoryPath = (Join-Path $tempBase "bare_p")
+        invocationNum = 1
+    }
+    $dup4 = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/l"
+        conversationId = "test-bare_l"
+        artifactDirectoryPath = (Join-Path $tempBase "bare_l")
+        invocationNum = 2
+    }
+    $singleInvOk = ($dup1 -eq "{}" -and $dup2 -eq "{}" -and $dup3 -eq "{}" -and $dup4 -eq "{}")
+
+    $nonBareInputs = @(
+        "/pro sadece ilk adimi yap",
+        "/pro --worktree",
+        "/p sadece ilk adimi yap",
+        "/p --worktree",
+        "/lite renk duzelt",
+        "/l renk duzelt",
+        "/pro`nek not",
+        "pro mode",
+        "vigiles light",
+        "/planner",
+        "/thinkdeep"
+    )
+    $nonBareOk = $true
+    $nonBareBad = @()
+    $nbIdx = 0
+    foreach ($nb in $nonBareInputs) {
+        $nbIdx++
+        $nbArt = Join-Path $tempBase "non_bare_$nbIdx"
+        New-Item -ItemType Directory -Path $nbArt -Force | Out-Null
+        $nbOut = Invoke-HookWithStdin $sessionHook @{
+            lastUserInput = $nb
+            conversationId = "test-non-bare-$nbIdx"
+            artifactDirectoryPath = $nbArt
+            invocationNum = 0
+        }
+        if ($nbOut -ne "{}") {
+            $nonBareOk = $false
+            $nonBareBad += "$nb=>$nbOut"
+        }
+    }
+
+    $coreSessionHook = Join-Path $wsRoot "core\scripts\vigiles_session_hook.ps1"
+    $hookBytes = [System.IO.File]::ReadAllBytes($coreSessionHook)
+    $hookBomOk = ($hookBytes.Length -ge 3 -and $hookBytes[0] -eq 0xEF -and $hookBytes[1] -eq 0xBB -and $hookBytes[2] -eq 0xBF)
+
+    $coreProSkill = [System.IO.File]::ReadAllText((Join-Path $wsRoot "core\skills\pro\SKILL.md"), [System.Text.Encoding]::UTF8)
+    $globalProSkill = [System.IO.File]::ReadAllText((Join-Path $globalCfgDir "skills\pro\SKILL.md"), [System.Text.Encoding]::UTF8)
+    $proSkillOk = ($coreProSkill -match 'Yalın `/pro` Varsayılanı') -and ($coreProSkill -match 'Eski Plan & Belirsizlik Koruması') -and
+                  ($globalProSkill -match 'Yalın `/pro` Varsayılanı') -and ($globalProSkill -match 'Eski Plan & Belirsizlik Koruması')
+
+    Assert-Test "10. invocationNum>=1 {}, metinli/bayrakli komutlarda yalin enjeksiyon yok, UTF-8 BOM ve pro/SKILL.md senkron olmali" `
+        ($singleInvOk -and $nonBareOk -and $hookBomOk -and $proSkillOk) `
+        "SingleInv=$singleInvOk | NonBare=$nonBareOk ($($nonBareBad -join '; ')) | BOM=$hookBomOk | ProSkill=$proSkillOk"
+
+    # TEST 11: p/SKILL.md ve l/SKILL.md varlik, frontmatter, ince yonlendirici & Core/Global SHA-256 hash eslesmesi
+    $corePSkill = Join-Path $wsRoot "core\skills\p\SKILL.md"
+    $globalPSkill = Join-Path $globalCfgDir "skills\p\SKILL.md"
+    $coreLSkill = Join-Path $wsRoot "core\skills\l\SKILL.md"
+    $globalLSkill = Join-Path $globalCfgDir "skills\l\SKILL.md"
+
+    $pExistsBoth = (Test-Path $corePSkill) -and (Test-Path $globalPSkill)
+    $lExistsBoth = (Test-Path $coreLSkill) -and (Test-Path $globalLSkill)
+    $pRaw = if (Test-Path $corePSkill) { [System.IO.File]::ReadAllText($corePSkill, [System.Text.Encoding]::UTF8) } else { "" }
+    $lRaw = if (Test-Path $coreLSkill) { [System.IO.File]::ReadAllText($coreLSkill, [System.Text.Encoding]::UTF8) } else { "" }
+
+    $pValid = $pExistsBoth -and
+              ($pRaw -match '(?s)\A---.*?name:\s*p[ \t]*\r?\n.*?---') -and
+              ($pRaw -match 'pro[\\/]SKILL\.md') -and
+              ($pRaw -notmatch 'BAŞ MİMAR|Mimari Organizasyon Şeması|GENEL ORKESTRATÖR|Yaşam Döngüsü ve İş Akışı') -and
+              ((Get-FileHash $corePSkill -Algorithm SHA256).Hash -eq (Get-FileHash $globalPSkill -Algorithm SHA256).Hash)
+    $lValid = $lExistsBoth -and
+              ($lRaw -match '(?s)\A---.*?name:\s*l[ \t]*\r?\n.*?---') -and
+              ($lRaw -match 'lite[\\/]SKILL\.md') -and
+              ($lRaw -notmatch '3 Çekirdek Rol|Triad Execution|Adım 1: Hızlı Teşhis|İcra Akışı \(Lightning Protocol\)') -and
+              ((Get-FileHash $coreLSkill -Algorithm SHA256).Hash -eq (Get-FileHash $globalLSkill -Algorithm SHA256).Hash)
+
+    Assert-Test "11. core/global p/SKILL.md ve l/SKILL.md mevcut, ince yonlendirici (name:p/l, kopya protokol yok) ve SHA-256 eslesmeli" `
+        ($pValid -and $lValid) `
+        "P=$pValid (Exists=$pExistsBoth) | L=$lValid (Exists=$lExistsBoth)"
+
+    # TEST 12: pro/SKILL.md ve lite/SKILL.md frontmatter description icinde /p ve /l yer almali
+    $coreLitePath = Join-Path $wsRoot "core\skills\lite\SKILL.md"
+    $coreLiteSkill = if (Test-Path $coreLitePath) { [System.IO.File]::ReadAllText($coreLitePath, [System.Text.Encoding]::UTF8) } else { "" }
+    $proHasAlias = ($coreProSkill -match '(?s)\A---.*?description:.*?/p(?![a-zA-Z0-9_-]).*?---')
+    $liteHasAlias = ($coreLiteSkill -match '(?s)\A---.*?description:.*?/l(?![a-zA-Z0-9_-]).*?---')
+    Assert-Test "12. core/skills/pro/SKILL.md ve lite/SKILL.md description alanlari /p ve /l icermeli" `
+        ($proHasAlias -and $liteHasAlias) `
+        "ProAlias=$proHasAlias | LiteAlias=$liteHasAlias"
+
+    # TEST 13: /p yeni modul kur -> {}, .vigiles_active='PRO', mission kaydi, sifir telemetri & sentinel Zero-Leak deny
+    $tempShortP = Join-Path $tempBase "short_p"
+    New-Item -ItemType Directory -Path $tempShortP -Force | Out-Null
+    $resShortP = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/p yeni modul kur"
+        conversationId = "test-short-p-isolated"
+        artifactDirectoryPath = $tempShortP
+        invocationNum = 0
+    }
+    $shortPVigiles = Test-Path (Join-Path $tempShortP ".vigiles_active")
+    $shortPMarkerVal = if ($shortPVigiles) { (Get-Content -Raw -Encoding UTF8 (Join-Path $tempShortP ".vigiles_active")).Trim() } else { "" }
+    $shortPTelemetry = (Test-Path (Join-Path $tempShortP ".live_active")) -or
+                       (Test-Path (Join-Path $tempShortP "live_mission_control.html")) -or
+                       (Test-Path (Join-Path $tempShortP "live_state.json")) -or
+                       (Test-Path (Join-Path $tempShortP "live_state.js")) -or
+                       (Test-Path (Join-Path $tempConfigDir "active_mission.json"))
+    $shortPMissionPath = Join-Path $tempConfigDir "state\missions\test-short-p-isolated.json"
+    $shortPMissionExists = Test-Path $shortPMissionPath
+    $shortPLeakRes = Invoke-HookWithStdin $sentinelScript @{
+        toolCall = @{
+            name = "write_file"
+            args = @{ Path = "C:\test\short_p_secret.js"; Content = "const k = '$syntheticSecret';" }
+        }
+        conversationId = "test-short-p-isolated"
+        artifactDirectoryPath = $tempShortP
+    }
+    Assert-Test "13. /p yeni modul kur -> {}, .vigiles_active='PRO', mission kaydi, sifir telemetri ve sentinel Zero-Leak deny" `
+        ($resShortP -eq "{}" -and $shortPVigiles -and $shortPMarkerVal -eq "PRO" -and $shortPMissionExists -and (-not $shortPTelemetry) -and ($shortPLeakRes -match '"decision"\s*:\s*"deny"')) `
+        "Out=$resShortP | Marker=$shortPMarkerVal | Mission=$shortPMissionExists | Telemetry=$shortPTelemetry | LeakDeny=$($shortPLeakRes -match 'deny')"
+
+    # TEST 14: /l CSS hizasini duzelt -> {}, .vigiles_active='LITE', mission kaydi ve sifir telemetri
+    $tempShortL = Join-Path $tempBase "short_l"
+    New-Item -ItemType Directory -Path $tempShortL -Force | Out-Null
+    $resShortL = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/l CSS hizasini duzelt"
+        conversationId = "test-short-l-isolated"
+        artifactDirectoryPath = $tempShortL
+        invocationNum = 0
+    }
+    $shortLVigiles = Test-Path (Join-Path $tempShortL ".vigiles_active")
+    $shortLMarkerVal = if ($shortLVigiles) { (Get-Content -Raw -Encoding UTF8 (Join-Path $tempShortL ".vigiles_active")).Trim() } else { "" }
+    $shortLTelemetry = (Test-Path (Join-Path $tempShortL ".live_active")) -or
+                       (Test-Path (Join-Path $tempShortL "live_mission_control.html")) -or
+                       (Test-Path (Join-Path $tempShortL "live_state.json")) -or
+                       (Test-Path (Join-Path $tempShortL "live_state.js")) -or
+                       (Test-Path (Join-Path $tempConfigDir "active_mission.json"))
+    $shortLMissionPath = Join-Path $tempConfigDir "state\missions\test-short-l-isolated.json"
+    $shortLMissionExists = Test-Path $shortLMissionPath
+    Assert-Test "14. /l CSS hizasini duzelt -> {}, .vigiles_active='LITE', mission kaydi ve sifir telemetri" `
+        ($resShortL -eq "{}" -and $shortLVigiles -and $shortLMarkerVal -eq "LITE" -and $shortLMissionExists -and (-not $shortLTelemetry)) `
+        "Out=$resShortL | Marker=$shortLMarkerVal | Mission=$shortLMissionExists | Telemetry=$shortLTelemetry"
+
+    # TEST 15: /t pro mode nedir? ve /t vigiles light farki -> {} ve .vigiles_active OLUSMAMALI
+    $tempShortTPro = Join-Path $tempBase "short_t_pro"
+    $tempShortTLite = Join-Path $tempBase "short_t_lite"
+    New-Item -ItemType Directory -Path $tempShortTPro, $tempShortTLite -Force | Out-Null
+    $resShortTPro = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/t pro mode nedir?"
+        conversationId = "test-short-t-pro"
+        artifactDirectoryPath = $tempShortTPro
+        invocationNum = 0
+    }
+    $resShortTLite = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/t vigiles light farki"
+        conversationId = "test-short-t-lite"
+        artifactDirectoryPath = $tempShortTLite
+        invocationNum = 0
+    }
+    $shortTProMarker = Test-Path (Join-Path $tempShortTPro ".vigiles_active")
+    $shortTLiteMarker = Test-Path (Join-Path $tempShortTLite ".vigiles_active")
+    $shortTMissions = (Test-Path (Join-Path $tempConfigDir "state\missions\test-short-t-pro.json")) -or
+                      (Test-Path (Join-Path $tempConfigDir "state\missions\test-short-t-lite.json"))
+    Assert-Test "15. /t pro mode nedir? ve /t vigiles light farki -> {} donmeli ve .vigiles_active olusturmamali" `
+        ($resShortTPro -eq "{}" -and $resShortTLite -eq "{}" -and (-not $shortTProMarker) -and (-not $shortTLiteMarker) -and (-not $shortTMissions)) `
+        "TProOut=$resShortTPro | TLiteOut=$resShortTLite | Markers=($shortTProMarker,$shortTLiteMarker) | Missions=$shortTMissions"
+
+    # TEST 16: Negatif sinir testleri -> /plan, /push, /learn, /live komutlari {} donmeli ve .vigiles_active olusturmamali
+    $negBoundaryCmds = @("/plan", "/plan yeni mimari", "/push", "/push degisiklikleri gonder", "/learn", "/learn yeni kural", "/live")
+    $negBoundaryFails = @()
+    $nbShortIdx = 0
+    foreach ($nbc in $negBoundaryCmds) {
+        $nbShortIdx++
+        $nbArt = Join-Path $tempBase "short_neg_$nbShortIdx"
+        New-Item -ItemType Directory -Path $nbArt -Force | Out-Null
+        $nbCid = "test-short-neg-$nbShortIdx"
+        $nbOut = Invoke-HookWithStdin $sessionHook @{
+            lastUserInput = $nbc
+            conversationId = $nbCid
+            artifactDirectoryPath = $nbArt
+            invocationNum = 0
+        }
+        $nbHasMarker = Test-Path (Join-Path $nbArt ".vigiles_active")
+        $nbHasMission = Test-Path (Join-Path $tempConfigDir "state\missions\$nbCid.json")
+        if ($nbOut -ne "{}" -or $nbHasMarker -or $nbHasMission) {
+            $negBoundaryFails += "$nbc=>(Out:$nbOut, Marker:$nbHasMarker, Mission:$nbHasMission)"
+        }
+    }
+    Assert-Test "16. Negatif sinir testi: /plan, /push, /learn ve /live {} donmeli ve .vigiles_active olusturmamali" `
+        ($negBoundaryFails.Count -eq 0) `
+        ($negBoundaryFails -join "; ")
+
+    # TEST 17: /summary izole oturum testi -> /summary pro mode / vigiles light / cok satirli /pro dahil {} donmeli ve .vigiles_active olusturmamali
+    $summaryIsoInputs = @(
+        "/summary",
+        "/summary sadece riskleri cikar",
+        "/summary pro mode artilari ve eksileri",
+        "/summary vigiles light farki",
+        "/summary`n/pro"
+    )
+    $summaryIsoFails = @()
+    $sumIdx = 0
+    foreach ($si in $summaryIsoInputs) {
+        $sumIdx++
+        $sumArt = Join-Path $tempBase "summary_iso_$sumIdx"
+        New-Item -ItemType Directory -Path $sumArt -Force | Out-Null
+        $sumCid = "test-summary-iso-$sumIdx"
+        $sumOut = Invoke-HookWithStdin $sessionHook @{
+            lastUserInput = $si
+            conversationId = $sumCid
+            artifactDirectoryPath = $sumArt
+            invocationNum = 0
+        }
+        $sumHasMarker = Test-Path (Join-Path $sumArt ".vigiles_active")
+        $sumHasMission = Test-Path (Join-Path $tempConfigDir "state\missions\$sumCid.json")
+        if ($sumOut -ne "{}" -or $sumHasMarker -or $sumHasMission) {
+            $summaryIsoFails += "$si=>(Out:$sumOut, Marker:$sumHasMarker, Mission:$sumHasMission)"
+        }
+    }
+    Assert-Test "17. /summary (pro mode / vigiles light / cok satirli /pro icerse bile) {} donmeli ve .vigiles_active olusturmamali" `
+        ($summaryIsoFails.Count -eq 0) `
+        ($summaryIsoFails -join "; ")
 
 } catch {
     Assert-Test "Beklenmeyen Test Hatasi Olmamali" $false "$($_.Exception.Message)"

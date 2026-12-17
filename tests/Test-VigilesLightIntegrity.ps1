@@ -56,6 +56,7 @@ Assert-Condition "Mikro-Plan standardi tanimlanmali" ($vlContent -match "Mikro-P
 Assert-Condition "Sifir-Sizinti (Zero-Leak) guvenlik kurali korunmali" ($vlContent -match "Zero-Leak")
 Assert-Condition "Sifir Otomatik Git ve /push kontrolu korunmali" ($vlContent -match "/push")
 Assert-Condition "Hedefli Sanity / Tekil Birim Test kosumu yer almali" ($vlContent -match "Sanity")
+Assert-Condition "Yalin /lite varsayilani ve belirsizlik/eski plan korumasi her iki dosyada da yer almali" (($vlContent -match 'Yalın `/lite` Varsayılanı') -and ($liteContent -match 'Yalın `/lite` Varsayılanı') -and ($vlContent -match 'Eski Plan & Belirsizlik Koruması') -and ($liteContent -match 'Eski Plan & Belirsizlik Koruması')) "lite/vigiles-light icinde yalin komut varsayilani eksik"
 
 # TEST 4: Antigravity Kesif ve Konfigurasyon
 Write-Host "`n[Grup 4] Antigravity Skill Kesif Yolu:" -ForegroundColor Yellow
