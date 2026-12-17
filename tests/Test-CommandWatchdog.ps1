@@ -327,36 +327,65 @@ try {
         ($resPreserve.Json -and $resPreserve.Json.decision -eq "allow" -and (-not $resPreserve.Json.overwrite)) `
         "Stdout=$($resPreserve.Stdout)"
 
-    # /thinkdeep & /planner modu uyumu
+    # /think (kalici .mode) vs /thinkdeep & /planner (tek tur) uyumu + eski thinkdeep .mode yoksayma
     if (-not (Test-Path $thinkStateDir)) { New-Item -ItemType Directory -Path $thinkStateDir -Force | Out-Null }
+    [System.IO.File]::WriteAllText($testThinkModeFile, "think", [System.Text.Encoding]::UTF8)
+    $resThinkPersist = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "Devam edip paketi kontrol et"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "npm view react version" }
+        }
+    }
+    Assert-Test "Kalici /think .mode oturumunda non-fast-read komut bile sarmalanmamali (15s notify)" `
+        ($resThinkPersist.Json -and $resThinkPersist.Json.decision -eq "allow" -and (-not $resThinkPersist.Json.overwrite.CommandLine) -and ($resThinkPersist.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
+        "Stdout=$($resThinkPersist.Stdout)"
+
     [System.IO.File]::WriteAllText($testThinkModeFile, "thinkdeep", [System.Text.Encoding]::UTF8)
+    $resLegacyThinkDeep = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "Devam edip paketi kontrol et"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "npm view react version" }
+        }
+    }
+    if ($resLegacyThinkDeep.Json -and $resLegacyThinkDeep.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+        Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
+    }
+    Assert-Test "Eski 'thinkdeep' .mode dosyasi kalici sayilmamali (duz mesajda normal sarmalanmali, 60s notify)" `
+        ($resLegacyThinkDeep.Json -and $resLegacyThinkDeep.Json.decision -eq "allow" -and ($resLegacyThinkDeep.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and ($resLegacyThinkDeep.Json.overwrite.NotificationTimeoutSeconds -eq 60)) `
+        "Stdout=$($resLegacyThinkDeep.Stdout)"
+    Remove-Item $testThinkModeFile -Force -ErrorAction SilentlyContinue
+
     $resThink = Invoke-HookJson $coreWatchdog @{
         conversationId        = $testThinkCid
         artifactDirectoryPath = $plainArtifactDir
-        lastUserInput         = "Devam edip kod tabanini analiz et"
+        lastUserInput         = "/thinkdeep paketi analiz et"
         toolCall              = @{
             name = "run_command"
-            args = @{ CommandLine = "git log -n 5 --oneline" }
+            args = @{ CommandLine = "npm view react version" }
         }
     }
-    Assert-Test "/thinkdeep oturumunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
+    Assert-Test "/thinkdeep aktif turunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
         ($resThink.Json -and $resThink.Json.decision -eq "allow" -and (-not $resThink.Json.overwrite.CommandLine) -and ($resThink.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
         "Stdout=$($resThink.Stdout)"
 
-    [System.IO.File]::WriteAllText($testThinkModeFile, "planner", [System.Text.Encoding]::UTF8)
     $resPlanner = Invoke-HookJson $coreWatchdog @{
         conversationId        = $testThinkCid
         artifactDirectoryPath = $plainArtifactDir
         lastUserInput         = "/planner uygulama plani hazirla"
         toolCall              = @{
             name = "run_command"
-            args = @{ CommandLine = "git diff --stat" }
+            args = @{ CommandLine = "npm view react version" }
         }
     }
-    Assert-Test "/planner oturumunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
+    Assert-Test "/planner aktif turunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
         ($resPlanner.Json -and $resPlanner.Json.decision -eq "allow" -and (-not $resPlanner.Json.overwrite.CommandLine) -and ($resPlanner.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
         "Stdout=$($resPlanner.Stdout)"
-    Remove-Item $testThinkModeFile -Force -ErrorAction SilentlyContinue
 
     # --------------------------------------------------------------------------
     # GRUP 4: Katman 3 - Gercek invoke_with_timeout.ps1, Nabiz Olcer & OS Giyotin Kaos Testleri

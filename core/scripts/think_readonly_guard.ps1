@@ -432,6 +432,21 @@ function Test-ReadOnlyCommand([string]$commandLine) {
     return @{ allowed = $true; reason = "" }
 }
 
+function Read-PersistedThinkMode([string]$stateFilePath) {
+    if ([string]::IsNullOrWhiteSpace($stateFilePath) -or -not (Test-Path $stateFilePath)) {
+        return $null
+    }
+    try {
+        $persisted = ([System.IO.File]::ReadAllText($stateFilePath, [System.Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
+        if ($persisted -in @("think", "mind", "sor")) {
+            return $persisted
+        }
+        # Eski thinkdeep/planner kalicilik dosyalarini temizle (tek turluk moda gectiler)
+        Remove-Item $stateFilePath -Force -ErrorAction SilentlyContinue
+    } catch {}
+    return $null
+}
+
 $rawInput = [Console]::In.ReadToEnd()
 if ([string]::IsNullOrWhiteSpace($rawInput)) {
     Write-Output '{"decision":"allow"}'
@@ -457,7 +472,7 @@ $userInput = if ($payload.lastUserInput) { [string]$payload.lastUserInput } else
 $stateFile = Get-StateFilePath $payload
 $activeMode = $null
 
-if ($userInput -match '^\s*/(thinkdeep|think|mind|sor|planner)(\s|$)') {
+if ($userInput -match '^\s*/(think|mind|sor)(\s|$)') {
     $activeMode = $matches[1].ToLowerInvariant()
     if ($stateFile) {
         $stateDir = Split-Path $stateFile -Parent
@@ -472,19 +487,21 @@ if ($userInput -match '^\s*/(thinkdeep|think|mind|sor|planner)(\s|$)') {
             try { [System.IO.File]::WriteAllText($stateFile, $activeMode, [System.Text.Encoding]::UTF8) } catch {}
         }
     }
-} elseif ($userInput -match '^\s*/compact(\s|$)') {
+} elseif ($userInput -match '^\s*/(thinkdeep|planner)(\s|$)') {
+    # /thinkdeep ve /planner yalnizca aktif tek turda salt-okunur kalir; onceki /think veya eski .mode kilidini temizle
+    $activeMode = $matches[1].ToLowerInvariant()
     if ($stateFile -and (Test-Path $stateFile)) {
-        try { $activeMode = (Get-Content -Raw -Encoding UTF8 $stateFile).Trim() } catch {}
+        try { Remove-Item $stateFile -Force -ErrorAction SilentlyContinue } catch {}
     }
+} elseif ($userInput -match '^\s*/compact(\s|$)') {
+    $activeMode = Read-PersistedThinkMode $stateFile
 } elseif ($userInput -match '^\s*/([a-zA-Z0-9_-]+)(\s|$)') {
     if ($stateFile -and (Test-Path $stateFile)) {
         try { Remove-Item $stateFile -Force -ErrorAction SilentlyContinue } catch {}
     }
     $activeMode = $null
 } else {
-    if ($stateFile -and (Test-Path $stateFile)) {
-        try { $activeMode = (Get-Content -Raw -Encoding UTF8 $stateFile).Trim() } catch {}
-    }
+    $activeMode = Read-PersistedThinkMode $stateFile
 }
 
 if ($hookEventName -ne "PreToolUse") {

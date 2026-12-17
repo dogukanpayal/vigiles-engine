@@ -97,10 +97,13 @@ if (Test-Path $coreThinkDeep) {
     Assert-Condition ($content -match 'Kafa Kar' -and $content -match 'Kıyaslama|Artı / Eksi' -and $content -match 'Röntgen|Sensemaking') "22. 3 Temel Dusunce Senaryosu" "Senaryolardan biri eksik"
     Assert-Condition ($content -match '19 Elemanlı Kadro' -and $content -notmatch '20 Elemanlı Kadro') "23. 19 Elemanlı Kadro guncellemesi" "thinkdeep/SKILL.md hala 20 Elemanli Kadro iceriyor"
 
-    # Sade Sunum, Sifir Jargon & Kisa Turlar
-    Assert-Condition ($content -match 'Önce 3–5 Satır Özet' -and $content -match 'Katmanlı Sunum') "24. Kural: Once 3-5 satir ozet ve satir butcesi" "Katmanli sunum ve ozet kurali eksik"
+    # Sabit Sablon / Kota Kaldirma, Kritik Risk, Esnek Mermaid, Zorunlu ask_question & Tek Tur Kilit
+    $noRigidTemplates = ($content -notmatch 'Format A|Format B|Katmanlı Sunum|Kaçış Vanası|15–25 satır|Önce 3–5 Satır Özet')
+    $hasNaturalFlow = ($content -match 'Sabit Şablon ve Kota Yok|Şablonsuz Doğal Sunum') -and ($content -match 'Yalnızca Gerçek ve Kritik Risklerde') -and ($content -match 'Esnek Mermaid')
+    Assert-Condition ($noRigidTemplates -and $hasNaturalFlow) "24. Kural: Sabit sablon/kota kaldirilmis, kritik-risk odakli ve esnek Mermaid aktif olmali" "Rigid=$noRigidTemplates | Natural=$hasNaturalFlow"
     Assert-Condition ($content -match 'Sıfır Jargon' -and $content -match 'Sade Türkçe') "25. Kural: Sifir Jargon ve Sade Turkce" "Sifir jargon veya sade Turkce kurali eksik"
-    Assert-Condition ($content -match 'Kısa Turlarla İlerleme' -and $content -match 'Kaçış Vanası' -and $content -match 'Format A' -and $content -match 'Format B') "26. Kural: Kisa turlar, kacis vanasi ve cift format" "Kisa tur, kacis vanasi veya Format A/B sablonu eksik"
+    $hasInteractiveAsk = ($content -match 'ask_question') -and ($content -match 'Zorunlu Etkileşimli Şıklı Pencere') -and ($content -match 'Yalnızca Soru Gerektiğinde Aç') -and ($content -match 'Tek Tur')
+    Assert-Condition $hasInteractiveAsk "26. Kural: Kosullu zorunlu ask_question sikli soru penceresi ve Tek Tur kilit" "InteractiveAsk=$hasInteractiveAsk"
 }
 
 # 4. Vigiles Planner (/planner) Icerik ve Devir Koprusu Denetimi
@@ -135,65 +138,152 @@ if ((Test-Path $coreThink) -and (Test-Path $globalThink) -and
     Assert-Condition $hashMatch "36. Core ve Global think/thinkdeep/planner/guard dosya eslesmesi" "core ve global dosyalar farkli (install.ps1 calistirilmali)"
 }
 
-# 6. Fonksiyonel Salt-Okunur Kanca Testi (/planner modu dahil, izole temp config ile)
+# 6. Fonksiyonel Salt-Okunur Kanca Testi (Tek Tur /thinkdeep & /planner vs Kalici /think, izole temp config ile)
 $tempCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("vigiles_consilium_guard_" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
 $prevVigilesCfg = $env:VIGILES_CONFIG_DIR
 $env:VIGILES_CONFIG_DIR = $tempCfg
 try {
     New-Item -ItemType Directory -Path $tempCfg -Force | Out-Null
     $cid = "test-planner-guard-001"
+    $modeFile = Join-Path $tempCfg "state\think_readonly\$cid.mode"
 
-    # /planner ilk cagri (PreInvocation) -> .mode = planner yazilmali ve allow donmeli
-    $preOut = Invoke-GuardWithStdin $coreGuard @{
+    # 37. /thinkdeep ve /planner PreInvocation -> .mode olusturmamali (tek turluk kilit)
+    $preTdOut = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $cid
+        lastUserInput = "/thinkdeep mimariyi analiz et"
+    }
+    $prePlOut = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreInvocation"
         invocationNum = 1
         conversationId = $cid
         lastUserInput = "/planner yeni modulu planla"
     }
-    $modeFile = Join-Path $tempCfg "state\think_readonly\$cid.mode"
-    $modeVal = if (Test-Path $modeFile) { (Get-Content -Raw -Encoding UTF8 $modeFile).Trim() } else { "" }
-    Assert-Condition ($preOut -eq "{}" -and $modeVal -eq "planner") "37. /planner PreInvocation salt-okunur .mode durumunu baslatmali" "PreOut=$preOut | Mode=$modeVal"
+    Assert-Condition ($preTdOut -eq "{}" -and $prePlOut -eq "{}" -and (-not (Test-Path $modeFile))) "37. /thinkdeep ve /planner PreInvocation kalici .mode dosyasi olusturmamali" "PreTd=$preTdOut | PrePl=$prePlOut | ModeExists=$(Test-Path $modeFile)"
 
-    # write_file -> DENY
-    $writeDeny = Invoke-GuardWithStdin $coreGuard @{
+    # 38. /thinkdeep aktif turunda write_file & self deny, research & git status allow, sonraki duz mesajda allow
+    $tdWriteDeny = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreToolUse"
         conversationId = $cid
-        lastUserInput = "devam et"
+        lastUserInput = "/thinkdeep mimariyi analiz et"
         toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "plan" } }
     }
-    Assert-Condition ($writeDeny -match '"decision"\s*:\s*"deny"') "38. /planner oturumunda write_file engellenmeli (deny)" "Stdout=$writeDeny"
-
-    # invoke_subagent (self vs research)
-    $subSelfDeny = Invoke-GuardWithStdin $coreGuard @{
+    $tdSubSelfDeny = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreToolUse"
         conversationId = $cid
-        lastUserInput = "devam et"
+        lastUserInput = "/thinkdeep mimariyi analiz et"
         toolCall = @{ name = "invoke_subagent"; args = @{ TypeName = "self"; Prompt = "kod yaz" } }
     }
-    $subResearchAllow = Invoke-GuardWithStdin $coreGuard @{
+    $tdSubResearchAllow = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreToolUse"
         conversationId = $cid
-        lastUserInput = "devam et"
+        lastUserInput = "/thinkdeep mimariyi analiz et"
         toolCall = @{ name = "invoke_subagent"; args = @{ TypeName = "research"; Prompt = "oku" } }
     }
-    Assert-Condition (($subSelfDeny -match '"decision"\s*:\s*"deny"') -and ($subResearchAllow -match '"decision"\s*:\s*"allow"')) "39. /planner oturumunda yazabilen subagent (self) deny, research allow olmali" "Self=$subSelfDeny | Research=$subResearchAllow"
-
-    # run_command (git status allow vs Set-Content deny)
-    $cmdAllow = Invoke-GuardWithStdin $coreGuard @{
+    $tdWriteNextAllow = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreToolUse"
         conversationId = $cid
-        lastUserInput = "devam et"
+        lastUserInput = "tamam simdi bunu uygula"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    Assert-Condition (($tdWriteDeny -match '"decision"\s*:\s*"deny"') -and ($tdSubSelfDeny -match '"decision"\s*:\s*"deny"') -and ($tdSubResearchAllow -match '"decision"\s*:\s*"allow"') -and ($tdWriteNextAllow -match '"decision"\s*:\s*"allow"')) "38. /thinkdeep aktif turunda write/self deny, research allow ve sonraki duz mesajda otomatik allow olmali" "WriteDeny=$tdWriteDeny | Self=$tdSubSelfDeny | Research=$tdSubResearchAllow | Next=$tdWriteNextAllow"
+
+    # 39. /planner aktif turunda salt-okunur araclar allow, mutasyon deny ve sonraki duz mesajda allow
+    $plWriteDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "plan" } }
+    }
+    $plCmdAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "/planner yeni modulu planla"
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "git status" } }
     }
-    $cmdDeny = Invoke-GuardWithStdin $coreGuard @{
+    $plCmdDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "run_command"; args = @{ CommandLine = "Set-Content -Path a.txt -Value hi" } }
+    }
+    $plNextAllow = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreToolUse"
         conversationId = $cid
         lastUserInput = "devam et"
-        toolCall = @{ name = "run_command"; args = @{ CommandLine = "Set-Content -Path a.txt -Value hi" } }
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
     }
-    Assert-Condition (($cmdAllow -match '"decision"\s*:\s*"allow"') -and ($cmdDeny -match '"decision"\s*:\s*"deny"')) "40. /planner oturumunda salt-okunur git status allow, Set-Content deny olmali" "Allow=$cmdAllow | Deny=$cmdDeny"
+    Assert-Condition (($plWriteDeny -match '"decision"\s*:\s*"deny"') -and ($plCmdAllow -match '"decision"\s*:\s*"allow"') -and ($plCmdDeny -match '"decision"\s*:\s*"deny"') -and ($plNextAllow -match '"decision"\s*:\s*"allow"')) "39. /planner aktif turunda git status allow, write/Set-Content deny ve sonraki duz mesajda allow olmali" "Write=$plWriteDeny | CmdAllow=$plCmdAllow | CmdDeny=$plCmdDeny | Next=$plNextAllow"
 
-    # /pro komutuyla mod cikisi -> .mode silinmeli ve write_file allow olmali
+    # 40. /think kalici kilidi (.mode = think), /compact devami ve /think -> /thinkdeep gecisinde .mode temizligi
+    $preThinkOut = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $cid
+        lastUserInput = "/think kafam karisti"
+    }
+    $thinkModeVal = if (Test-Path $modeFile) { (Get-Content -Raw -Encoding UTF8 $modeFile).Trim() } else { "" }
+    $thinkPersistDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    $thinkCompactDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "/compact"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    $switchToTdPre = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $cid
+        lastUserInput = "/thinkdeep simdi incele"
+    }
+    $modeAfterSwitch = Test-Path $modeFile
+    $tdAfterSwitchDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "/thinkdeep simdi incele"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    $plainAfterSwitchAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    Assert-Condition (($preThinkOut -eq "{}") -and ($thinkModeVal -eq "think") -and ($thinkPersistDeny -match '"decision"\s*:\s*"deny"') -and ($thinkCompactDeny -match '"decision"\s*:\s*"deny"') -and (-not $modeAfterSwitch) -and ($tdAfterSwitchDeny -match '"decision"\s*:\s*"deny"') -and ($plainAfterSwitchAllow -match '"decision"\s*:\s*"allow"')) "40. /think kalici kalmali, /think -> /thinkdeep gecisinde .mode temizlenip tek tura donmeli" "Mode=$thinkModeVal | PersistDeny=$thinkPersistDeny | ModeAfter=$modeAfterSwitch | PlainAllow=$plainAfterSwitchAllow"
+
+    # 41. Diskteki eski 'thinkdeep'/'planner' .mode kalintilari yok sayilip temizlenmeli + /pro gecisinde /think temizlenmeli
+    $stateDirPath = Split-Path $modeFile -Parent
+    if (-not (Test-Path $stateDirPath)) { New-Item -ItemType Directory -Path $stateDirPath -Force | Out-Null }
+    [System.IO.File]::WriteAllText($modeFile, "thinkdeep", [System.Text.Encoding]::UTF8)
+    $legacyPlainAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    $legacyCleaned = -not (Test-Path $modeFile)
+
+    [System.IO.File]::WriteAllText($modeFile, "planner", [System.Text.Encoding]::UTF8)
+    $legacyCompactAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        lastUserInput = "/compact"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    $legacyPlannerCleaned = -not (Test-Path $modeFile)
+
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $cid
+        lastUserInput = "/think son kontrol"
+    }
     $exitPre = Invoke-GuardWithStdin $coreGuard @{
         hookEventName = "PreInvocation"
         invocationNum = 1
@@ -206,7 +296,7 @@ try {
         lastUserInput = "/pro plani uygula"
         toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
     }
-    Assert-Condition ((-not (Test-Path $modeFile)) -and ($writeAfterExit -match '"decision"\s*:\s*"allow"')) "41. /pro gecisinde /planner salt-okunur kilidi temizlenmeli" "ModeExists=$(Test-Path $modeFile) | WriteAllow=$writeAfterExit"
+    Assert-Condition (($legacyPlainAllow -match '"decision"\s*:\s*"allow"') -and $legacyCleaned -and ($legacyCompactAllow -match '"decision"\s*:\s*"allow"') -and $legacyPlannerCleaned -and (-not (Test-Path $modeFile)) -and ($writeAfterExit -match '"decision"\s*:\s*"allow"')) "41. Eski thinkdeep/planner .mode kalintilari gormezden gelinip temizlenmeli ve /pro /think kilidini acmali" "LegacyPlain=$legacyPlainAllow | LegacyCompact=$legacyCompactAllow | WriteExit=$writeAfterExit"
 } finally {
     $env:VIGILES_CONFIG_DIR = $prevVigilesCfg
     Remove-Item -Path $tempCfg -Recurse -Force -ErrorAction SilentlyContinue

@@ -67,8 +67,8 @@ function Test-IsThinkModeActive($payload) {
         $modeFile = Join-Path $stateDir "$key.mode"
         if (Test-Path $modeFile) {
             try {
-                $val = ([System.IO.File]::ReadAllText($modeFile, [System.Text.Encoding]::UTF8)).Trim()
-                if (-not [string]::IsNullOrWhiteSpace($val)) {
+                $val = ([System.IO.File]::ReadAllText($modeFile, [System.Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
+                if ($val -in @("think", "mind", "sor")) {
                     return $true
                 }
             } catch {}

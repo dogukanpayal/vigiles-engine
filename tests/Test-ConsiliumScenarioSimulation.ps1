@@ -22,25 +22,28 @@ Write-Host "   Senaryo A (/thinkdeep): Plansız Mimari Kıyas & Risk Analizi" -F
 Write-Host "   Senaryo B (/planner)  : Dosya Bazlı Plan & Vites/Model Devri" -ForegroundColor Gray
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# Senaryo A: /thinkdeep Çıktısı (Plansız, Salt Analiz + /planner Yönlendirmesi)
+# Senaryo A: /thinkdeep Çıktısı (Şablonsuz, Doğal Anlatım, Salt Analiz + /planner Yönlendirmesi)
 $sampleThinkDeepOutput = @'
-🏛️ **Vigiles ThinkDeep Analizi Tamamlandı**
+İstek sınırlama için **kayan pencere sayacı**, sabit pencereye göre çok daha dengeli çalışır; çünkü dakika sınırında trafiğin bir anda iki katına çıkmasını önler ve bellek yükünü düşük tutar.
 
-### 💡 Özet (Tek Bakışta)
-İstek sınırlama (Rate Limiting) için sabit pencere yerine kayan pencere sayacı çok daha sağlıklı bir yaklaşımdır. Bellek yükünü düşük tutarken ani trafik artışlarını dengeler.
-
-### ⚖️ Öne Çıkan Seçenek ve En Büyük Risk
-- **Güçlü Yaklaşım:** Kayan pencere sayacı hem çok hafif çalışır hem de kotayı yüksek doğrulukla korur.
-- **Dikkat Edilecek Risk:** Sabit pencere yönteminde dakika başında kotanın iki katına çıkma açığı yaşanır; dağıtık sunucularda saat farkı da izlenmelidir.
+İki yaklaşımın pratik farkı şurada ortaya çıkar: sabit pencere kurulumda çok basittir ama 59. saniye ile 01. saniye arasında arka arkaya gelen isteklerde belirlenen limitin iki katını geçirebilir. Kayan pencere sayacı ise bir önceki ve mevcut zaman diliminin ağırlıklı ortalamasını alarak bu sıçramayı yumuşatır.
 
 ```mermaid
 flowchart TD
-    Req[Gelen İstek] --> Check{Kota Dolu mu?}
-    Check -- Hayır --> Pass[İzin Ver]
+    Req[Gelen İstek] --> Cache{Önbellekte Sayaç Var mı?}
+    Cache -- Hayır --> Init[Yeni Pencere Başlat]
+    Cache -- Evet --> Calc[Kayan Oranı Hesapla]
+    Init --> Check{Kota Aşıldı mı?}
+    Calc --> Check
+    Check -- Hayır --> Inc[Sayacı Artır]
+    Inc --> Pass[İsteğe İzin Ver]
     Check -- Evet --> Deny[429 Limiti Aşıldı]
+    Deny --> Log[Sınır Aşımını Kaydet]
 ```
 
-👉 **Sonraki adım:** Bu değerlendirmeye göre adım adım uygulama planı çıkarmam için `/planner` yazabilirsin.
+Tek kritik dikkat noktası birden fazla sunucu çalıştırıyorsan sayaçların tek bir paylaşılan bellek deposunda tutulması gerektiğidir; tek sunucuda ek karmaşıklık yoktur.
+
+Karar netleştiyse adım adım uygulama planını çıkarmam için `/planner` yazabilirsin.
 '@
 
 # Senaryo B: /planner Çıktısı (Etkilenen Dosyalar + Faz 1/2 + Kabul Kriteri + Tek Vites/Model)
@@ -85,16 +88,15 @@ for ($i = 0; $i -lt $codeFilesBefore.Count; $i++) {
 }
 Assert-Condition (-not $mutated) "1. Sıfır Kod Dokunulmazlığı (Zero Mutation)" "Kod dosyalarında izinsiz değişiklik tespit edildi!"
 
-# 2. Senaryo A (/thinkdeep) -> Mermaid + Risk + /planner köprüsü + Plan/Vites YASAĞI
+# 2. Senaryo A (/thinkdeep) -> Şablonsuz Doğal Anlatım, Esnek Mermaid (>8 kutu ok), /planner köprüsü + Plan/Vites YASAĞI
 $tdMermaid = $sampleThinkDeepOutput -match '(?s)```mermaid.+?```'
-$tdRisk = $sampleThinkDeepOutput -match 'Risk'
 $tdBridge = $sampleThinkDeepOutput -match '/planner'
 $tdNoPlan = ($sampleThinkDeepOutput -notmatch 'Faz 1|Faz 2|\*\*Vites:\*\*|\*\*Model:\*\*')
 $tdNoJargon = ($sampleThinkDeepOutput -notmatch '\b(SPOF|ADR|Execution Spec|Sensemaking|Adversarial|boundary reset)\b')
-$tdLines = ($sampleThinkDeepOutput -split "`n").Count
-Assert-Condition ($tdMermaid -and $tdRisk -and $tdBridge -and $tdNoPlan -and $tdNoJargon -and ($tdLines -le 30)) `
-    "2. /thinkdeep Senaryosu (Mermaid, Risk, /planner köprüsü, Plansız & Jargonsuz, $tdLines satır)" `
-    "Mermaid=$tdMermaid | Risk=$tdRisk | Bridge=$tdBridge | NoPlan=$tdNoPlan | NoJargon=$tdNoJargon | Lines=$tdLines"
+$tdNoForcedTemplate = ($sampleThinkDeepOutput -notmatch 'Vigiles ThinkDeep Analizi Tamamlandı|### 💡 Özet|### 📌 Ana Noktalar')
+Assert-Condition ($tdMermaid -and $tdBridge -and $tdNoPlan -and $tdNoJargon -and $tdNoForcedTemplate) `
+    "2. /thinkdeep Senaryosu (Şablonsuz, Esnek Mermaid, /planner köprüsü, Plansız & Jargonsuz)" `
+    "Mermaid=$tdMermaid | Bridge=$tdBridge | NoPlan=$tdNoPlan | NoJargon=$tdNoJargon | NoForcedTpl=$tdNoForcedTemplate"
 
 # 3. Senaryo B (/planner) -> Etkilenecek Dosyalar + Faz 1/2 + Kabul Kriteri
 $plFiles = $samplePlannerOutput -match 'Etkilenecek Dosyalar'
