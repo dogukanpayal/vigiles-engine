@@ -38,43 +38,7 @@ function Write-Deny([string]$reasonText) {
 
 function Test-IsThinkModeActive($payload) {
     $userInput = if ($payload.lastUserInput) { [string]$payload.lastUserInput } else { "" }
-    if ($userInput -match '^\s*/(thinkdeep|t|think|mind|sor|planner|summary)(\s|$)') {
-        return $true
-    }
-    if ($userInput -match '^\s*/([a-zA-Z0-9_-]+)(\s|$)') {
-        $slashName = $matches[1].ToLowerInvariant()
-        if ($slashName -ne "compact") {
-            return $false
-        }
-    }
-
-    $cfgRoot = if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONFIG_DIR)) { $env:VIGILES_CONFIG_DIR } else { Join-Path $HOME ".gemini\config" }
-    $stateDir = Join-Path $cfgRoot "state\think_readonly"
-    $key = ""
-    if ($payload.conversationId) {
-        $key = ($payload.conversationId -replace '[^a-zA-Z0-9\-_]', '_')
-    } elseif ($payload.artifactDirectoryPath) {
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes([string]$payload.artifactDirectoryPath)
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        try {
-            $hash = $sha.ComputeHash($bytes)
-            $key = ([BitConverter]::ToString($hash) -replace '-', '').ToLowerInvariant().Substring(0, 24)
-        } finally {
-            $sha.Dispose()
-        }
-    }
-    if (-not [string]::IsNullOrWhiteSpace($key)) {
-        $modeFile = Join-Path $stateDir "$key.mode"
-        if (Test-Path $modeFile) {
-            try {
-                $val = ([System.IO.File]::ReadAllText($modeFile, [System.Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
-                if ($val -in @("think", "mind", "sor")) {
-                    return $true
-                }
-            } catch {}
-        }
-    }
-    return $false
+    return ($userInput -match '^\s*/(thinkquick|think|t|planner|summary)(\s|$)')
 }
 
 function Get-CmdArgs($cmdAst) {
@@ -483,7 +447,7 @@ if (-not $hasValidCustomNotify) {
     $overwrite["NotificationTimeoutSeconds"] = $recommendedNotify
 }
 
-# /think, /thinkdeep, /planner, /summary ve hizli salt-okunur komutlarda CommandLine sarmalanmaz (0ms gecikme & AST uyumu)
+# /think, /t, /thinkquick, /planner, /summary ve hizli salt-okunur komutlarda CommandLine sarmalanmaz (0ms gecikme & AST uyumu)
 if ($isThinkMode -or $isFastRead) {
     Write-Allow $overwrite
 }

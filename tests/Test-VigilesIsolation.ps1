@@ -45,28 +45,55 @@ Write-Host "VIGILES TDD: OTURUM IZOLASYONU & TELEMETRI IMHA TESTI" -ForegroundCo
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $wsRoot = Split-Path -Parent $PSScriptRoot
+$isWorktree = ($wsRoot -match '[\\/]\.worktrees[\\/]pro-') -or (Test-Path -LiteralPath (Join-Path $wsRoot ".git") -PathType Leaf)
 $globalCfgDir = Join-Path $HOME ".gemini\config"
-$configScripts = Join-Path $globalCfgDir "scripts"
+$configScripts = if ($isWorktree) { Join-Path $wsRoot "core\scripts" } else { Join-Path $globalCfgDir "scripts" }
 $sessionHook = Join-Path $configScripts "vigiles_session_hook.ps1"
 $sentinelScript = Join-Path $configScripts "sentinel_guard.ps1"
 $stopScript = Join-Path $configScripts "on_mission_complete.ps1"
 
 $tempBase = Join-Path $env:TEMP "vigiles_isolation_test_$(Get-Random)"
 $tempConfigDir = Join-Path $tempBase "cfg"
+$tempSyncCfg = Join-Path $tempBase "sync_cfg"
 $tempNonVigiles = Join-Path $tempBase "non_vigiles"
 $tempPlan = Join-Path $tempBase "plan_command"
 $tempPlanner = Join-Path $tempBase "planner_command"
-$tempThinkDeep = Join-Path $tempBase "thinkdeep_command"
+$tempThink = Join-Path $tempBase "think_command"
+$tempThinkQuick = Join-Path $tempBase "thinkquick_command"
+$tempShortT = Join-Path $tempBase "short_t_command"
+$tempSummary = Join-Path $tempBase "summary_command"
 $tempLive = Join-Path $tempBase "live_command"
 $tempPro = Join-Path $tempBase "pro_command"
 $tempLite = Join-Path $tempBase "lite_command"
 
-New-Item -ItemType Directory -Path $tempConfigDir, $tempNonVigiles, $tempPlan, $tempPlanner, $tempThinkDeep, $tempLive, $tempPro, $tempLite -Force | Out-Null
+New-Item -ItemType Directory -Path $tempConfigDir, $tempNonVigiles, $tempPlan, $tempPlanner, $tempThink, $tempThinkQuick, $tempShortT, $tempSummary, $tempLive, $tempPro, $tempLite -Force | Out-Null
 
 $prevConfigEnv = $env:VIGILES_CONFIG_DIR
-$env:VIGILES_CONFIG_DIR = $tempConfigDir
+$syncCfgDir = $globalCfgDir
 
 try {
+    if ($isWorktree) {
+        New-Item -ItemType Directory -Path $tempSyncCfg -Force | Out-Null
+        $utf8NoBomSeed = New-Object System.Text.UTF8Encoding($false)
+        $seedHooksJson = @{
+            "custom-user-hook" = @{
+                PreToolUse = @(
+                    @{
+                        matcher = "read_file"
+                        hooks = @(@{ type = "command"; command = "echo custom-ok"; timeout = 5 })
+                    }
+                )
+            }
+        } | ConvertTo-Json -Depth 6
+        [System.IO.File]::WriteAllText((Join-Path $tempSyncCfg "hooks.json"), $seedHooksJson, $utf8NoBomSeed)
+
+        $env:VIGILES_CONFIG_DIR = $tempSyncCfg
+        & { param($installerPath) & $installerPath } (Join-Path $wsRoot "install.ps1") 6>$null | Out-Null
+        $syncCfgDir = $tempSyncCfg
+    }
+
+    $env:VIGILES_CONFIG_DIR = $tempConfigDir
+
     # TEST 1: Normal Sohbet -> vigiles_session_hook {} donmeli ve .vigiles_active olusmamali
     $res1 = Invoke-HookWithStdin $sessionHook @{
         lastUserInput = "Merhaba bu fonksiyonu aciklar misin?"
@@ -79,7 +106,7 @@ try {
         ($res1 -eq "{}" -and -not $marker1) `
         "Sonuc: $res1 | Vigiles: $marker1"
 
-    # TEST 2: /plan, /planner, /thinkdeep ve eski /live komutlari -> tetiklenmemeli
+    # TEST 2: /plan, /planner, /think, /thinkquick, /t, /summary ve eski /live komutlari -> tetiklenmemeli
     $res2a = Invoke-HookWithStdin $sessionHook @{
         lastUserInput = "/plan yeni bir e-ticaret sitesi tasarlayalim"
         conversationId = "test-plan-chat"
@@ -87,9 +114,9 @@ try {
         invocationNum = 0
     }
     $res2b = Invoke-HookWithStdin $sessionHook @{
-        lastUserInput = "/thinkdeep mimariyi analiz et"
-        conversationId = "test-thinkdeep-chat"
-        artifactDirectoryPath = $tempThinkDeep
+        lastUserInput = "/think mimariyi analiz et"
+        conversationId = "test-think-chat"
+        artifactDirectoryPath = $tempThink
         invocationNum = 0
     }
     $res2c = Invoke-HookWithStdin $sessionHook @{
@@ -104,15 +131,36 @@ try {
         artifactDirectoryPath = $tempPlanner
         invocationNum = 0
     }
+    $res2e = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/thinkquick bu karar ne anlama geliyor"
+        conversationId = "test-thinkquick-chat"
+        artifactDirectoryPath = $tempThinkQuick
+        invocationNum = 0
+    }
+    $res2f = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/t mimariyi analiz et"
+        conversationId = "test-short-t-chat"
+        artifactDirectoryPath = $tempShortT
+        invocationNum = 0
+    }
+    $res2g = Invoke-HookWithStdin $sessionHook @{
+        lastUserInput = "/summary"
+        conversationId = "test-summary-chat"
+        artifactDirectoryPath = $tempSummary
+        invocationNum = 0
+    }
     $marker2 = (Test-Path (Join-Path $tempPlan ".vigiles_active")) -or
                (Test-Path (Join-Path $tempPlanner ".vigiles_active")) -or
-               (Test-Path (Join-Path $tempThinkDeep ".vigiles_active")) -or
+               (Test-Path (Join-Path $tempThink ".vigiles_active")) -or
+               (Test-Path (Join-Path $tempThinkQuick ".vigiles_active")) -or
+               (Test-Path (Join-Path $tempShortT ".vigiles_active")) -or
+               (Test-Path (Join-Path $tempSummary ".vigiles_active")) -or
                (Test-Path (Join-Path $tempLive ".vigiles_active")) -or
                (Test-Path (Join-Path $tempLive ".live_active")) -or
                (Test-Path (Join-Path $tempLive "live_mission_control.html"))
-    Assert-Test "2. /plan, /planner, /thinkdeep ve /live komutlarinda Vigiles veya canli telemetri tetiklenmemeli" `
-        ($res2a -eq "{}" -and $res2b -eq "{}" -and $res2c -eq "{}" -and $res2d -eq "{}" -and -not $marker2) `
-        "/plan=$res2a | /planner=$res2d | /thinkdeep=$res2b | /live=$res2c | Marker=$marker2"
+    Assert-Test "2. /plan, /planner, /think, /thinkquick, /t, /summary ve /live komutlarinda Vigiles veya canli telemetri tetiklenmemeli" `
+        ($res2a -eq "{}" -and $res2b -eq "{}" -and $res2c -eq "{}" -and $res2d -eq "{}" -and $res2e -eq "{}" -and $res2f -eq "{}" -and $res2g -eq "{}" -and -not $marker2) `
+        "/plan=$res2a | /planner=$res2d | /think=$res2b | /thinkquick=$res2e | /t=$res2f | /summary=$res2g | /live=$res2c | Marker=$marker2"
 
     # TEST 3: /pro Komutu -> .vigiles_active ('PRO') + state/missions/<cid>.json olmali, telemetri dosyalari OLMAMALI
     $res3 = Invoke-HookWithStdin $sessionHook @{
@@ -237,14 +285,17 @@ try {
     $existingGlobalTelemetry = @($forbiddenGlobal | Where-Object { Test-Path (Join-Path $globalCfgDir $_) })
 
     $coreHooksObj = Get-Content -Raw -Encoding UTF8 (Join-Path $wsRoot "core\hooks.json") | ConvertFrom-Json
-    $globalHooksObj = Get-Content -Raw -Encoding UTF8 (Join-Path $globalCfgDir "hooks.json") | ConvertFrom-Json
+    $syncHooksObj = Get-Content -Raw -Encoding UTF8 (Join-Path $syncCfgDir "hooks.json") | ConvertFrom-Json
+    $customHookPreserved = (-not $isWorktree) -or ($null -ne $syncHooksObj.PSObject.Properties["custom-user-hook"])
     $noLiveHookKey = (-not $coreHooksObj.PSObject.Properties["live-mission-control"]) -and
-                     (-not $globalHooksObj.PSObject.Properties["live-mission-control"]) -and
+                     (-not $syncHooksObj.PSObject.Properties["live-mission-control"]) -and
                      ($null -ne $coreHooksObj.PSObject.Properties["vigiles-session"]) -and
-                     ($null -ne $globalHooksObj.PSObject.Properties["vigiles-session"])
+                     ($null -ne $syncHooksObj.PSObject.Properties["vigiles-session"]) -and
+                     $customHookPreserved
 
     $hbTask = Get-ScheduledTask -TaskName "VigilesKotaDurtucusu" -ErrorAction SilentlyContinue
     $hasHb = (Test-Path (Join-Path $configScripts "heartbeat_sentinel.ps1")) -or
+             (Test-Path (Join-Path $globalCfgDir "scripts\heartbeat_sentinel.ps1")) -or
              (Test-Path (Join-Path $wsRoot "core\scripts\heartbeat_sentinel.ps1")) -or
              (Test-Path (Join-Path $HOME ".gemini\heartbeat.log"))
 
@@ -335,7 +386,10 @@ try {
         "pro mode",
         "vigiles light",
         "/planner",
-        "/thinkdeep"
+        "/think",
+        "/thinkquick",
+        "/t",
+        "/summary"
     )
     $nonBareOk = $true
     $nonBareBad = @()
@@ -361,22 +415,22 @@ try {
     $hookBomOk = ($hookBytes.Length -ge 3 -and $hookBytes[0] -eq 0xEF -and $hookBytes[1] -eq 0xBB -and $hookBytes[2] -eq 0xBF)
 
     $coreProSkill = [System.IO.File]::ReadAllText((Join-Path $wsRoot "core\skills\pro\SKILL.md"), [System.Text.Encoding]::UTF8)
-    $globalProSkill = [System.IO.File]::ReadAllText((Join-Path $globalCfgDir "skills\pro\SKILL.md"), [System.Text.Encoding]::UTF8)
+    $syncProSkill = [System.IO.File]::ReadAllText((Join-Path $syncCfgDir "skills\pro\SKILL.md"), [System.Text.Encoding]::UTF8)
     $proSkillOk = ($coreProSkill -match 'Yalın `/pro` Varsayılanı') -and ($coreProSkill -match 'Eski Plan & Belirsizlik Koruması') -and
-                  ($globalProSkill -match 'Yalın `/pro` Varsayılanı') -and ($globalProSkill -match 'Eski Plan & Belirsizlik Koruması')
+                  ($syncProSkill -match 'Yalın `/pro` Varsayılanı') -and ($syncProSkill -match 'Eski Plan & Belirsizlik Koruması')
 
     Assert-Test "10. invocationNum>=1 {}, metinli/bayrakli komutlarda yalin enjeksiyon yok, UTF-8 BOM ve pro/SKILL.md senkron olmali" `
         ($singleInvOk -and $nonBareOk -and $hookBomOk -and $proSkillOk) `
         "SingleInv=$singleInvOk | NonBare=$nonBareOk ($($nonBareBad -join '; ')) | BOM=$hookBomOk | ProSkill=$proSkillOk"
 
-    # TEST 11: p/SKILL.md ve l/SKILL.md varlik, frontmatter, ince yonlendirici & Core/Global SHA-256 hash eslesmesi
+    # TEST 11: p/SKILL.md ve l/SKILL.md varlik, frontmatter, ince yonlendirici & Core/Hedef SHA-256 hash eslesmesi
     $corePSkill = Join-Path $wsRoot "core\skills\p\SKILL.md"
-    $globalPSkill = Join-Path $globalCfgDir "skills\p\SKILL.md"
+    $syncPSkill = Join-Path $syncCfgDir "skills\p\SKILL.md"
     $coreLSkill = Join-Path $wsRoot "core\skills\l\SKILL.md"
-    $globalLSkill = Join-Path $globalCfgDir "skills\l\SKILL.md"
+    $syncLSkill = Join-Path $syncCfgDir "skills\l\SKILL.md"
 
-    $pExistsBoth = (Test-Path $corePSkill) -and (Test-Path $globalPSkill)
-    $lExistsBoth = (Test-Path $coreLSkill) -and (Test-Path $globalLSkill)
+    $pExistsBoth = (Test-Path $corePSkill) -and (Test-Path $syncPSkill)
+    $lExistsBoth = (Test-Path $coreLSkill) -and (Test-Path $syncLSkill)
     $pRaw = if (Test-Path $corePSkill) { [System.IO.File]::ReadAllText($corePSkill, [System.Text.Encoding]::UTF8) } else { "" }
     $lRaw = if (Test-Path $coreLSkill) { [System.IO.File]::ReadAllText($coreLSkill, [System.Text.Encoding]::UTF8) } else { "" }
 
@@ -384,14 +438,14 @@ try {
               ($pRaw -match '(?s)\A---.*?name:\s*p[ \t]*\r?\n.*?---') -and
               ($pRaw -match 'pro[\\/]SKILL\.md') -and
               ($pRaw -notmatch 'BAŞ MİMAR|Mimari Organizasyon Şeması|GENEL ORKESTRATÖR|Yaşam Döngüsü ve İş Akışı') -and
-              ((Get-FileHash $corePSkill -Algorithm SHA256).Hash -eq (Get-FileHash $globalPSkill -Algorithm SHA256).Hash)
+              ((Get-FileHash $corePSkill -Algorithm SHA256).Hash -eq (Get-FileHash $syncPSkill -Algorithm SHA256).Hash)
     $lValid = $lExistsBoth -and
               ($lRaw -match '(?s)\A---.*?name:\s*l[ \t]*\r?\n.*?---') -and
               ($lRaw -match 'lite[\\/]SKILL\.md') -and
               ($lRaw -notmatch '3 Çekirdek Rol|Triad Execution|Adım 1: Hızlı Teşhis|İcra Akışı \(Lightning Protocol\)') -and
-              ((Get-FileHash $coreLSkill -Algorithm SHA256).Hash -eq (Get-FileHash $globalLSkill -Algorithm SHA256).Hash)
+              ((Get-FileHash $coreLSkill -Algorithm SHA256).Hash -eq (Get-FileHash $syncLSkill -Algorithm SHA256).Hash)
 
-    Assert-Test "11. core/global p/SKILL.md ve l/SKILL.md mevcut, ince yonlendirici (name:p/l, kopya protokol yok) ve SHA-256 eslesmeli" `
+    Assert-Test "11. core/hedef p/SKILL.md ve l/SKILL.md mevcut, ince yonlendirici (name:p/l, kopya protokol yok) ve SHA-256 eslesmeli" `
         ($pValid -and $lValid) `
         "P=$pValid (Exists=$pExistsBoth) | L=$lValid (Exists=$lExistsBoth)"
 

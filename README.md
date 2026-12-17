@@ -1,7 +1,7 @@
 # 🏛️ Vigiles Engine
 ### Kurşungeçirmez Otonom Yazılım Şirketi ve Güvenlik Kalkanı
 
-[![Tests](https://img.shields.io/badge/Tests-14%2F14%20Passing-brightgreen?style=flat-square&logo=powershell)](./Run-MasterVerification.ps1)
+[![Tests](https://img.shields.io/badge/Tests-15%2F15%20Passing-brightgreen?style=flat-square&logo=powershell)](./Run-MasterVerification.ps1)
 [![Platform](https://img.shields.io/badge/Antigravity-2.0%20Ready-blue?style=flat-square&logo=google)](https://antigravity.google)
 [![Architecture](https://img.shields.io/badge/Protocol-Vigiles%20Autonomous-purple?style=flat-square)](#-sistem-mimarisi)
 [![Security](https://img.shields.io/badge/Security-Zero--Leak%20%26%20Anti--Bloat-red?style=flat-square)](#-g%C3%BCvenlik-ve-performans-muhaf%C4%B1zlar%C4%B1)
@@ -128,14 +128,14 @@ Vigiles Engine sisteminde **Sıfır Otomatik Git Prensibi (Zero Auto-Git)** geç
 ---
 
 ├── core/                                      # Küresel Sistem Bileşenleri
-│   ├── skills/                                # Pro (/pro), Gitignore (/gitignore), Rapor (/rapor), Merge (/merge), ChatDiff (/chatdiff), ThinkDeep, Planner, Summary, Think, Design, Lite, Push
+│   ├── skills/                                # Pro (/pro, /p), Gitignore (/gitignore), Rapor (/rapor), Merge (/merge), ChatDiff (/chatdiff), Think (/think, /t), ThinkQuick, Planner, Summary, Design, Lite (/lite, /l), Push
 │   │   └── design/                            # Anti-Slop UI Tasarım Disiplini & references/anti_slop_catalog.md
 │   ├── templates/                             # Tek Kaynak Şablonlar (Görsel Rapor, Tasarım Sözleşmesi, gitignore_profiles.json)
 │   │   └── DESIGN.template.md                 # Proje Bazlı Tasarım Sözleşmesi (DESIGN.md) Şablonu
 │   ├── scripts/                               # session/merge/ledger/chatdiff, gitignore_advisor, visual_report_generator, command_watchdog, sentinel_guard, git_push_manager
 │   └── hooks.json                             # Taşınabilir Antigravity Engine Lifecycle Hooks
 │
-├── tests/                                     # Konsolide Sistem, İzolasyon & Kaos Test Paketi (14 Paket)
+├── tests/                                     # Konsolide Sistem, İzolasyon & Kaos Test Paketi (15 Paket)
 │   ├── Test-*.ps1                             # Birim, Entegrasyon & Mod Bütünlüğü Doğrulamaları
 │   └── Chaos-*.ps1                            # Yüksek Yük, Deadlock ve Yarış Durumu Testleri
 │
@@ -145,7 +145,7 @@ Vigiles Engine sisteminde **Sıfır Otomatik Git Prensibi (Zero Auto-Git)** geç
 │
 ├── KURALLAR.md                                # Şirket Anayasası (KURAL-001 - KURAL-029)
 ├── install.ps1                                # Taşınabilir & Hook-Merge Destekli Kurulum Betiği
-└── Run-MasterVerification.ps1                 # Konsolide 14/14 Sistem Doğrulayıcı (Paket Başı OS Timeout Korumalı)
+└── Run-MasterVerification.ps1                 # Konsolide 15/15 Sistem Doğrulayıcı (Paket Başı OS Timeout Korumalı)
 ```
 
 ---
@@ -156,13 +156,13 @@ Antigravity ortamınızı tam donanımlı bir Ar-Ge ve Yazılım Fabrikasına d�
 
 | Vites | Komut | Rol & Amaç | Kod Değiştirir mi? | Alt Ajan (Subagent)? |
 | :--- | :--- | :--- | :---: | :---: |
-| **Think (Hızlı Düşünce)** | `/think` | Kısa, sade, jargonsuz fikir netleştirme (Salt-Okunur Kanca) | ❌ **ASLA (Sıfır Mutasyon)** | 0 / `research` |
-| **ThinkDeep (Consilium)** | `/thinkdeep` | Derin araştırma, artı/eksi kıyaslaması, risk analizi ve sistem röntgeni (**plansız**) | ❌ **ASLA (Sıfır Mutasyon)** | Salt-Okunur (`research` / `browser`) |
+| **ThinkQuick (Hızlı Düşünce)** | `/thinkquick` | Kısa, sade, jargonsuz fikir netleştirme (Tek Tur Salt-Okunur Kanca) | ❌ **ASLA (Sıfır Mutasyon)** | 0 / `research` |
+| **Think (Consilium)** | `/think` / `/t` | Derin araştırma, artı/eksi kıyaslaması, risk analizi ve sistem röntgeni (**plansız**) | ❌ **ASLA (Sıfır Mutasyon)** | Salt-Okunur (`research` / `browser`) |
 | **Planner (Uygulama Planı)** | `/planner` | Değişecek dosyalar, fazlandırılmış uygulama planı ve `/lite` veya `/pro` önerisi | ❌ **ASLA (Sıfır Mutasyon)** | Salt-Okunur (`research` / `browser`) |
 | **Summary (Hızlı Özet)** | `/summary` | Önceki yanıtı (veya belirtilen kapsamı) en fazla 20–25 satırda sıfır araçla sade Türkçeyle özetler | ❌ **ASLA (Sıfır Mutasyon & Sıfır-Araç)** | 0 |
 | **Design (Anti-Slop UI Disiplini)** | `/design` *(veya `/ui`, `/anti-slop`)* | 4 satırlık Tasarım Tezi, klişe kara listesi, `DESIGN.md` sözleşmesi, WCAG AA & Takas Testi *(Backend/CLI'da 0 kota)* | 🎨 UI Tasarım & `DESIGN.md` Sözleşmesi | 0 (`design-critic` `/pro` içinde) |
-| **Vigiles Pro (Ağır İnşaat)** | `/pro` | Sıfırdan modül inşası, ağır refactor, TDD kapalı döngü, Kaos testi, Bağımsız Yargıç onayı | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
-| **Vigiles Light (Cerrahi Hız)** | `/lite` | Hızlı bugfix, CSS/Tailwind rötüşları, <30s müdahale, hedefli tekil sanity test | ✅ Evet (Nokta Atışı Cerrahi) | 0 |
+| **Vigiles Pro (Ağır İnşaat)** | `/pro` / `/p` | Sıfırdan modül inşası, ağır refactor, TDD kapalı döngü, Kaos testi, Bağımsız Yargıç onayı | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
+| **Vigiles Light (Cerrahi Hız)** | `/lite` / `/l` | Hızlı bugfix, CSS/Tailwind rötüşları, <30s müdahale, hedefli tekil sanity test | ✅ Evet (Nokta Atışı Cerrahi) | 0 |
 | **Görsel Değişiklik Raporu** | `/rapor` | Arayüz değişiklikleri için ekran görüntülü ve kısa açıklamalı sade HTML rapor üretir (`.gitignore` + GitHub push engelli, 0 HTML token) | ❌ Yalnızca Yerel Rapor + `.gitignore` | 0 / `browser` *(eksikse)* |
 | **Git Push Manager (Dağıtım)** | `/pushprep`, `/pushremove`, `/pushadd`, `/push` | İki aşamalı önizlemeli & seçici Git pipeline'ı (Zero-Leak + Stage Parity + eksik `.gitignore` uyarısı) | ❌ Yalnızca Git Dağıtımı | 0 |
 | **Akıllı .gitignore Danışmanı** | `/gitignore` | Teknoloji tespiti + budamalı disk taraması ile çevrimdışı `.gitignore` önerisi, onaylı yazım ve güvenli `-Untrack` | ✅ Onaylı `.gitignore` Yazımı | 0 |
@@ -206,15 +206,16 @@ Baş Mimar anında `DURUM.md` ve `KURALLAR.md` sözleşmelerini açacak ve 19 el
 | `tests/Test-SessionPushIsolation.ps1` | Çoklu Sohbet Dosya Zimmeti, Katı Kilit & Mutex Kaos İzolasyonu | ✅ GEÇTİ |
 | `tests/Test-VigilesLightIntegrity.ps1` | Vigiles Light (`/lite`) Cerrahi Müdahale Protokol Bütünlüğü | ✅ GEÇTİ |
 | `tests/Test-VigilesIsolation.ps1` | Koşullu Vigiles İzolasyonu & Telemetri / Kota Dürtücüsü İmha Doğrulaması | ✅ GEÇTİ |
-| `tests/Test-VigilesConsiliumIntegrity.ps1` | Think / ThinkDeep / Planner (`/think`, `/thinkdeep`, `/planner`) & Salt-Okunur Kanca Bütünlüğü | ✅ GEÇTİ |
-| `tests/Test-ConsiliumScenarioSimulation.ps1` | `/thinkdeep` (Plansız Analiz) & `/planner` (Uygulama Planı) Senaryo Simülasyonu | ✅ GEÇTİ |
+| `tests/Test-VigilesConsiliumIntegrity.ps1` | ThinkQuick / Think / Planner / Summary (`/thinkquick`, `/think`, `/t`, `/planner`, `/summary`) & Salt-Okunur Kanca Bütünlüğü | ✅ GEÇTİ |
+| `tests/Test-ConsiliumScenarioSimulation.ps1` | `/think` (Plansız Analiz) & `/planner` (Uygulama Planı) Senaryo Simülasyonu | ✅ GEÇTİ |
 | `tests/Test-AntiSlopDesignSystem.ps1` | Anti-Slop UI Tasarım Disiplini, `DESIGN.md` & `design-critic` Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-MultiSessionWorktree.ps1` | Hibrit Adaptif Çoklu Oturum İzolasyonu, Worktree Yol Kalkanı & Kontrollü 3-Way `/merge` Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-ContextSelectArchitecture.ps1` | Context Engineering `Select` Mimarisi, `KURALLAR.md` (< 10 KB) & `AGENTS.md` (< 3 KB) Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-VisualReportSystem.ps1` | Koşullu `/rapor` Görsel Değişiklik Raporu & 3 Katmanlı GitHub Push Kilidi Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-GitignoreAdvisor.ps1` | Akıllı `/gitignore` Teknoloji Tespiti, Budamalı Tarama & `-Untrack` Doğrulaması | ✅ GEÇTİ |
+| `tests/Test-ContextTokenMeter.ps1` | Antigravity `PostInvocation` Bağlam Token Sayacı (`context-token-meter`) Doğrulaması | ✅ GEÇTİ |
 | `tests/Chaos-ParallelProSessions.ps1` | Eşzamanlı Çift `/pro` Yarış Durumu, Ortak Dosya & `KURALLAR.md` Kural Çakışması Dayanıklılığı | ✅ PÜSKÜRTÜLDÜ |
-| **KONSOLİDE RAPOR** | **Tüm Sistem Bileşenleri (14/14 Paket, 0 Kusur)** | **✅ %100 BAŞARILI** |
+| **KONSOLİDE RAPOR** | **Tüm Sistem Bileşenleri (15/15 Paket, 0 Kusur)** | **✅ %100 BAŞARILI** |
 
 ---
 

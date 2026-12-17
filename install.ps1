@@ -5,7 +5,8 @@
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$targetConfig = Join-Path $HOME ".gemini\config"
+$isCustomTarget = -not [string]::IsNullOrWhiteSpace($env:VIGILES_CONFIG_DIR)
+$targetConfig = if ($isCustomTarget) { $env:VIGILES_CONFIG_DIR } else { Join-Path $HOME ".gemini\config" }
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceCore = Join-Path $scriptDir "core"
 
@@ -48,15 +49,17 @@ if (Test-Path $legacyPlaygroundTpl) {
 }
 
 # Kaldırılan Kota Dürtücüsü (Heartbeat Sentinel) ve eski skill kalıntılarını temizle
-try {
-    $legacyHbTask = Get-ScheduledTask -TaskName "VigilesKotaDurtucusu" -ErrorAction SilentlyContinue
-    if ($legacyHbTask) {
-        if ($legacyHbTask.State -eq "Running") {
-            Stop-ScheduledTask -TaskName "VigilesKotaDurtucusu" -ErrorAction SilentlyContinue
+if (-not $isCustomTarget) {
+    try {
+        $legacyHbTask = Get-ScheduledTask -TaskName "VigilesKotaDurtucusu" -ErrorAction SilentlyContinue
+        if ($legacyHbTask) {
+            if ($legacyHbTask.State -eq "Running") {
+                Stop-ScheduledTask -TaskName "VigilesKotaDurtucusu" -ErrorAction SilentlyContinue
+            }
+            Unregister-ScheduledTask -TaskName "VigilesKotaDurtucusu" -Confirm:$false -ErrorAction SilentlyContinue
         }
-        Unregister-ScheduledTask -TaskName "VigilesKotaDurtucusu" -Confirm:$false -ErrorAction SilentlyContinue
-    }
-} catch {}
+    } catch {}
+}
 
 $legacyArtifacts = @(
     (Join-Path $targetConfig "scripts\heartbeat_sentinel.ps1"),
@@ -66,10 +69,14 @@ $legacyArtifacts = @(
     (Join-Path $targetConfig "templates\live_mission_control.html"),
     (Join-Path $targetConfig "templates\live_mission_control_light.html"),
     (Join-Path $targetConfig "templates\live_playground.html"),
-    (Join-Path $targetConfig "active_mission.json"),
-    (Join-Path $HOME ".gemini\heartbeat.log"),
-    (Join-Path $HOME ".gemini\antigravity\heartbeat.log")
+    (Join-Path $targetConfig "active_mission.json")
 )
+if (-not $isCustomTarget) {
+    $legacyArtifacts += @(
+        (Join-Path $HOME ".gemini\heartbeat.log"),
+        (Join-Path $HOME ".gemini\antigravity\heartbeat.log")
+    )
+}
 foreach ($legacyItem in $legacyArtifacts) {
     if (Test-Path $legacyItem) {
         Remove-Item $legacyItem -Force -ErrorAction SilentlyContinue
@@ -79,11 +86,20 @@ foreach ($legacyItem in $legacyArtifacts) {
 $legacySkillDirs = @(
     (Join-Path $targetConfig "skills\consilium"),
     (Join-Path $targetConfig "skills\vigiles"),
-    (Join-Path $targetConfig "skills\live")
+    (Join-Path $targetConfig "skills\live"),
+    (Join-Path $targetConfig "skills\thinkdeep")
 )
 foreach ($legacySkillDir in $legacySkillDirs) {
     if (Test-Path $legacySkillDir) {
         Remove-Item $legacySkillDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Eski kalıcı /think .mode dosyalarını temizle (tek turluk moda gecildi)
+$legacyThinkStateDir = Join-Path $targetConfig "state\think_readonly"
+if (Test-Path -LiteralPath $legacyThinkStateDir) {
+    Get-ChildItem -LiteralPath $legacyThinkStateDir -Filter "*.mode" -File -ErrorAction SilentlyContinue | ForEach-Object {
+        Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
     }
 }
 

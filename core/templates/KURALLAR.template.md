@@ -51,7 +51,7 @@
 * [KURAL-009]: Hızlı Yanıt Prensibi (Zero-Tool Fast Response): Kancalar veya yerleşik betiklerce hazırlanan işlemlerde gereksiz disk taraması yapılmadan anında (< 2s) yanıt verilir.
 * [KURAL-012]: UTF-8 BOM & Mojibake Koruması: Tüm `.ps1` betikleri `UTF-8 BOM (EF BB BF)` ile kaydedilir; arayüzde Türkçe karakter onarımı zorunludur (detay: `core/scripts/AGENTS.md`, `core/templates/AGENTS.md`).
 * [KURAL-014]: Çift Vitesli Mimari: Büyük/mimari işler için otonom `/pro`, küçük cerrahi işler için 0-subagent `/lite` kullanılır; Zero-Leak ve Zero Auto-Git ikisinde de zorunludur.
-* [KURAL-016]: Tefekkür, Planlama, Özetleme ve Sıfır Kod Dokunulmazlığı: `/think`, `/thinkdeep`, `/planner` ve `/summary` modlarında dosya yazma/düzenleme `think-readonly-guard` ile kesin olarak engellenir.
+* [KURAL-016]: Tefekkür, Planlama, Özetleme ve Sıfır Kod Dokunulmazlığı: `/think` (`/t`), `/thinkquick`, `/planner` ve `/summary` modlarında dosya yazma/düzenleme aktif turda `think-readonly-guard` ile kesin olarak engellenir.
 * [KURAL-019]: Oturum Bayrak İzolasyonu: Yalnızca `/pro` ve `/lite` oturumlarında `.vigiles_active` bayrağıyla güvenlik kalkanı ve oturum kaydı açılır; normal sohbetlerde kancalar sıfır müdahale ile `exit 0` döner.
 * [KURAL-020]: Resmi Sohbet İsimleri Aynası: Sohbet başlığı ve alt ajan kimliği Antigravity `conversation_summaries.db` veritabanından `agy-node.cmd` ile salt-okunur okunur (`session_file_ledger.ps1` & `chat_diff_viewer.ps1`).
 * [KURAL-021]: Tek Kaynak Mimari & Taşınabilir Kurulum: Şablonlar yalnızca `core/templates/` altında tutulur; yollar `$HOME`/`$PSScriptRoot` ile çözülür ve `install.ps1` kullanıcı kancalarını ezmeden birleştirir (`core/templates/AGENTS.md`).

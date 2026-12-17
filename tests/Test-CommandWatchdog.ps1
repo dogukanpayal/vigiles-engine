@@ -106,6 +106,7 @@ Write-Host "VIGILES TDD & KAOS: COMMAND WATCHDOG & OS GIYOTIN TESTI" -Foreground
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $ws = Split-Path -Parent $PSScriptRoot
+$isWorktree = ($ws -match '[\\/]\.worktrees[\\/]pro-') -or (Test-Path -LiteralPath (Join-Path $ws ".git") -PathType Leaf)
 $globalConfig = Join-Path $HOME ".gemini\config"
 $coreWatchdog = Join-Path $ws "core\scripts\command_watchdog.ps1"
 $coreWrapper = Join-Path $ws "core\scripts\invoke_with_timeout.ps1"
@@ -129,17 +130,39 @@ Assert-Test "core/scripts/invoke_with_timeout.ps1 mevcut ve UTF-8 BOM'lu olmali"
     "Var=$(Test-Path $coreWrapper) | BOM=$(Test-HasUtf8Bom $coreWrapper)"
 
 $coreHooksRaw = Read-Utf8Text $coreHooks
-$globalHooksRaw = Read-Utf8Text $globalHooks
 Assert-Test "core/hooks.json command-watchdog PreToolUse (run_command) kaydi icermeli ve tasinabilir olmali" `
     (($coreHooksRaw -match 'command-watchdog') -and ($coreHooksRaw -match 'command_watchdog\.ps1') -and ($coreHooksRaw -match '%USERPROFILE%')) `
     "core/hooks.json icinde command-watchdog veya %USERPROFILE% eksik"
 
-$syncOk = (Test-Path $globalWatchdog) -and (Test-Path $globalWrapper) -and
-          ((Get-FileHash $coreWatchdog -Algorithm SHA256).Hash -eq (Get-FileHash $globalWatchdog -Algorithm SHA256).Hash) -and
-          ((Get-FileHash $coreWrapper -Algorithm SHA256).Hash -eq (Get-FileHash $globalWrapper -Algorithm SHA256).Hash) -and
-          ($globalHooksRaw -match 'command-watchdog')
-Assert-Test "Global ~/.gemini/config ile Core script & hooks senkronizasyonu eslesmeli" `
-    $syncOk "install.ps1 calistirilmali veya hash eslesmiyor"
+$syncOk = $false
+$syncTestTitle = "Global ~/.gemini/config ile Core script & hooks senkronizasyonu eslesmeli"
+if ($isWorktree) {
+    $syncTestTitle = "Worktree install.ps1 izole temp config ile Core script & hooks senkronizasyonu eslesmeli"
+    $tempGlobalCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("vigiles_wd_sync_" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
+    $prevSyncCfg = $env:VIGILES_CONFIG_DIR
+    try {
+        New-Item -ItemType Directory -Path $tempGlobalCfg -Force | Out-Null
+        $env:VIGILES_CONFIG_DIR = $tempGlobalCfg
+        & { param($installerPath) & $installerPath } (Join-Path $ws "install.ps1") 6>$null | Out-Null
+        $tmpWatchdog = Join-Path $tempGlobalCfg "scripts\command_watchdog.ps1"
+        $tmpWrapper = Join-Path $tempGlobalCfg "scripts\invoke_with_timeout.ps1"
+        $tmpHooksRaw = Read-Utf8Text (Join-Path $tempGlobalCfg "hooks.json")
+        $syncOk = (Test-Path $tmpWatchdog) -and (Test-Path $tmpWrapper) -and
+                  ((Get-FileHash $coreWatchdog -Algorithm SHA256).Hash -eq (Get-FileHash $tmpWatchdog -Algorithm SHA256).Hash) -and
+                  ((Get-FileHash $coreWrapper -Algorithm SHA256).Hash -eq (Get-FileHash $tmpWrapper -Algorithm SHA256).Hash) -and
+                  ($tmpHooksRaw -match 'command-watchdog')
+    } finally {
+        $env:VIGILES_CONFIG_DIR = $prevSyncCfg
+        if (Test-Path $tempGlobalCfg) { Remove-Item -Path $tempGlobalCfg -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+} else {
+    $globalHooksRaw = Read-Utf8Text $globalHooks
+    $syncOk = (Test-Path $globalWatchdog) -and (Test-Path $globalWrapper) -and
+              ((Get-FileHash $coreWatchdog -Algorithm SHA256).Hash -eq (Get-FileHash $globalWatchdog -Algorithm SHA256).Hash) -and
+              ((Get-FileHash $coreWrapper -Algorithm SHA256).Hash -eq (Get-FileHash $globalWrapper -Algorithm SHA256).Hash) -and
+              ($globalHooksRaw -match 'command-watchdog')
+}
+Assert-Test $syncTestTitle $syncOk "install.ps1 calistirilmali veya hash eslesmiyor"
 
 # ------------------------------------------------------------------------------
 # GRUP 2: Katman 1 - Interaktif / Watch / REPL Tuzak Engelleme & False-Positive Testi
@@ -148,14 +171,18 @@ Write-Host "`n[Grup 2: Katman 1 - Tuzak Engelleme (deny) & False-Positive Kontro
 
 $runId = [System.Guid]::NewGuid().ToString("N").Substring(0, 8)
 $tempBase = Join-Path ([System.IO.Path]::GetTempPath()) "vigiles_watchdog_suite_$runId"
+$tempCfgDir = Join-Path $tempBase "cfg"
 $plainArtifactDir = Join-Path $tempBase "plain_chat"
 $vigilesArtifactDir = Join-Path $tempBase "vigiles_chat"
-$thinkStateDir = Join-Path $globalConfig "state\think_readonly"
+$thinkStateDir = Join-Path $tempCfgDir "state\think_readonly"
 $testThinkCid = "test-watchdog-think-$runId"
 $testThinkModeFile = Join-Path $thinkStateDir "$testThinkCid.mode"
 
-New-Item -ItemType Directory -Path $plainArtifactDir, $vigilesArtifactDir -Force | Out-Null
+New-Item -ItemType Directory -Path $tempCfgDir, $plainArtifactDir, $vigilesArtifactDir -Force | Out-Null
 [System.IO.File]::WriteAllText((Join-Path $vigilesArtifactDir ".vigiles_active"), "vigiles", [System.Text.Encoding]::UTF8)
+
+$prevWatchdogCfgEnv = $env:VIGILES_CONFIG_DIR
+$env:VIGILES_CONFIG_DIR = $tempCfgDir
 
 try {
     $denyCases = @(
@@ -221,9 +248,9 @@ try {
         "Stdout=$($resVitestRun.Stdout)"
 
     # --------------------------------------------------------------------------
-    # GRUP 3: Katman 2, [KURAL-019] Duz Sohbet Izolasyonu & /thinkdeep Uyumu
+    # GRUP 3: Katman 2, [KURAL-019] Duz Sohbet Izolasyonu & /think, /thinkquick, /t, /planner, /summary Uyumu
     # --------------------------------------------------------------------------
-    Write-Host "`n[Grup 3: Katman 2, KURAL-019 Duz Sohbet & /thinkdeep Uyumu]" -ForegroundColor Yellow
+    Write-Host "`n[Grup 3: Katman 2, KURAL-019 Duz Sohbet & /think, /thinkquick, /t, /planner, /summary Uyumu]" -ForegroundColor Yellow
 
     $resPlainExec = Invoke-HookJson $coreWatchdog @{
         conversationId        = "wd-plain-exec-$runId"
@@ -327,52 +354,53 @@ try {
         ($resPreserve.Json -and $resPreserve.Json.decision -eq "allow" -and (-not $resPreserve.Json.overwrite)) `
         "Stdout=$($resPreserve.Stdout)"
 
-    # /think (kalici .mode) vs /thinkdeep & /planner (tek tur) uyumu + eski thinkdeep .mode yoksayma
+    # Tek tur /think, /thinkquick, /t, /planner & /summary uyumu + eski think/thinkdeep .mode yoksayma + emekli /mind, /sor, /thinkdeep sarmalama
     if (-not (Test-Path $thinkStateDir)) { New-Item -ItemType Directory -Path $thinkStateDir -Force | Out-Null }
-    [System.IO.File]::WriteAllText($testThinkModeFile, "think", [System.Text.Encoding]::UTF8)
-    $resThinkPersist = Invoke-HookJson $coreWatchdog @{
-        conversationId        = $testThinkCid
-        artifactDirectoryPath = $plainArtifactDir
-        lastUserInput         = "Devam edip paketi kontrol et"
-        toolCall              = @{
-            name = "run_command"
-            args = @{ CommandLine = "npm view react version" }
+    foreach ($legacyModeVal in @("think", "thinkdeep")) {
+        [System.IO.File]::WriteAllText($testThinkModeFile, $legacyModeVal, [System.Text.Encoding]::UTF8)
+        $resLegacyMode = Invoke-HookJson $coreWatchdog @{
+            conversationId        = $testThinkCid
+            artifactDirectoryPath = $plainArtifactDir
+            lastUserInput         = "Devam edip paketi kontrol et"
+            toolCall              = @{
+                name = "run_command"
+                args = @{ CommandLine = "npm view react version" }
+            }
         }
-    }
-    Assert-Test "Kalici /think .mode oturumunda non-fast-read komut bile sarmalanmamali (15s notify)" `
-        ($resThinkPersist.Json -and $resThinkPersist.Json.decision -eq "allow" -and (-not $resThinkPersist.Json.overwrite.CommandLine) -and ($resThinkPersist.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
-        "Stdout=$($resThinkPersist.Stdout)"
-
-    [System.IO.File]::WriteAllText($testThinkModeFile, "thinkdeep", [System.Text.Encoding]::UTF8)
-    $resLegacyThinkDeep = Invoke-HookJson $coreWatchdog @{
-        conversationId        = $testThinkCid
-        artifactDirectoryPath = $plainArtifactDir
-        lastUserInput         = "Devam edip paketi kontrol et"
-        toolCall              = @{
-            name = "run_command"
-            args = @{ CommandLine = "npm view react version" }
+        if ($resLegacyMode.Json -and $resLegacyMode.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+            Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
         }
+        Assert-Test "Eski '$legacyModeVal' .mode dosyasi kalici sayilmamali (duz mesajda normal sarmalanmali, 60s notify)" `
+            ($resLegacyMode.Json -and $resLegacyMode.Json.decision -eq "allow" -and ($resLegacyMode.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and ($resLegacyMode.Json.overwrite.NotificationTimeoutSeconds -eq 60)) `
+            "Stdout=$($resLegacyMode.Stdout)"
+        Remove-Item $testThinkModeFile -Force -ErrorAction SilentlyContinue
     }
-    if ($resLegacyThinkDeep.Json -and $resLegacyThinkDeep.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
-        Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
-    }
-    Assert-Test "Eski 'thinkdeep' .mode dosyasi kalici sayilmamali (duz mesajda normal sarmalanmali, 60s notify)" `
-        ($resLegacyThinkDeep.Json -and $resLegacyThinkDeep.Json.decision -eq "allow" -and ($resLegacyThinkDeep.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and ($resLegacyThinkDeep.Json.overwrite.NotificationTimeoutSeconds -eq 60)) `
-        "Stdout=$($resLegacyThinkDeep.Stdout)"
-    Remove-Item $testThinkModeFile -Force -ErrorAction SilentlyContinue
 
     $resThink = Invoke-HookJson $coreWatchdog @{
         conversationId        = $testThinkCid
         artifactDirectoryPath = $plainArtifactDir
-        lastUserInput         = "/thinkdeep paketi analiz et"
+        lastUserInput         = "/think paketi analiz et"
         toolCall              = @{
             name = "run_command"
             args = @{ CommandLine = "npm view react version" }
         }
     }
-    Assert-Test "/thinkdeep aktif turunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
+    Assert-Test "/think aktif turunda CommandLine ASLA sarmalanmamali (15s notify, think_readonly_guard uyumu)" `
         ($resThink.Json -and $resThink.Json.decision -eq "allow" -and (-not $resThink.Json.overwrite.CommandLine) -and ($resThink.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
         "Stdout=$($resThink.Stdout)"
+
+    $resThinkQuick = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "/thinkquick paketi ozetle"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "npm view react version" }
+        }
+    }
+    Assert-Test "/thinkquick aktif turunda CommandLine ASLA sarmalanmamali (15s notify, think_readonly_guard uyumu)" `
+        ($resThinkQuick.Json -and $resThinkQuick.Json.decision -eq "allow" -and (-not $resThinkQuick.Json.overwrite.CommandLine) -and ($resThinkQuick.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
+        "Stdout=$($resThinkQuick.Stdout)"
 
     $resPlanner = Invoke-HookJson $coreWatchdog @{
         conversationId        = $testThinkCid
@@ -383,7 +411,7 @@ try {
             args = @{ CommandLine = "npm view react version" }
         }
     }
-    Assert-Test "/planner aktif turunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu)" `
+    Assert-Test "/planner aktif turunda CommandLine ASLA sarmalanmamali (15s notify, think_readonly_guard uyumu)" `
         ($resPlanner.Json -and $resPlanner.Json.decision -eq "allow" -and (-not $resPlanner.Json.overwrite.CommandLine) -and ($resPlanner.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
         "Stdout=$($resPlanner.Stdout)"
 
@@ -431,6 +459,24 @@ try {
     Assert-Test "Negatif sinir testi: /test paketi kontrol et -> /t olarak algilanmamali (invoke_with_timeout.ps1 sarmalamasi + 60s notify)" `
         ($resSlashTest.Json -and $resSlashTest.Json.decision -eq "allow" -and ($resSlashTest.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and ($resSlashTest.Json.overwrite.NotificationTimeoutSeconds -eq 60)) `
         "Stdout=$($resSlashTest.Stdout)"
+
+    foreach ($retiredCmd in @("/mind paketi incele", "/sor bu paket ne", "/thinkdeep paketi analiz et")) {
+        $resRetired = Invoke-HookJson $coreWatchdog @{
+            conversationId        = $testThinkCid
+            artifactDirectoryPath = $plainArtifactDir
+            lastUserInput         = $retiredCmd
+            toolCall              = @{
+                name = "run_command"
+                args = @{ CommandLine = "npm view react version" }
+            }
+        }
+        if ($resRetired.Json -and $resRetired.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+            Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
+        }
+        Assert-Test "Emekli '$($retiredCmd.Split(' ')[0])' komutu artik normal sarmalanmali (invoke_with_timeout + 60s notify)" `
+            ($resRetired.Json -and $resRetired.Json.decision -eq "allow" -and ($resRetired.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and ($resRetired.Json.overwrite.NotificationTimeoutSeconds -eq 60)) `
+            "Stdout=$($resRetired.Stdout)"
+    }
 
     # --------------------------------------------------------------------------
     # GRUP 4: Katman 3 - Gercek invoke_with_timeout.ps1, Nabiz Olcer & OS Giyotin Kaos Testleri
@@ -595,6 +641,7 @@ try {
         "special-tester.md icinde IsDaemon: true kurali eksik"
 
 } finally {
+    $env:VIGILES_CONFIG_DIR = $prevWatchdogCfgEnv
     if (Test-Path $testThinkModeFile) { Remove-Item $testThinkModeFile -Force -ErrorAction SilentlyContinue }
     if (Test-Path $tempBase) { Remove-Item -Path $tempBase -Recurse -Force -ErrorAction SilentlyContinue }
     $payloadDirCleanup = Join-Path ([System.IO.Path]::GetTempPath()) "vigiles_watchdog_test_payloads"

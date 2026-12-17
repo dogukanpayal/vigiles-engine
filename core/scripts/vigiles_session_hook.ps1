@@ -38,8 +38,8 @@ if ([string]::IsNullOrWhiteSpace($artifactDir) -and -not [string]::IsNullOrWhite
 }
 
 # Vigiles Izolasyon Filtresi:
-# /think, /thinkdeep, /planner & /summary salt-okunur modlarinda Vigiles kesinlikle tetiklenmez.
-$isThinkMode = ($userInput -match '^\s*/(thinkdeep|t|think|mind|sor|planner|summary)(\s|$)')
+# /think, /t, /thinkquick, /planner & /summary salt-okunur modlarinda Vigiles kesinlikle tetiklenmez.
+$isThinkMode = ($userInput -match '^\s*/(thinkquick|think|t|planner|summary)(\s|$)')
 $isProCommand = (-not $isThinkMode) -and (
     $userInput -match '^\s*/(pro|p|vigiles)(\s|$)' -or
     $userInput -match '\b(pro mode|vigiles mode|vigiles engine|veteran mode|power mode|architect mode)\b'

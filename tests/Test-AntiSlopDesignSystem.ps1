@@ -54,6 +54,7 @@ Write-Host "VIGILES TDD: ANTI-SLOP TASARIM SISTEMI & DESIGN.MD TESTI" -Foregroun
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $ws = Split-Path -Parent $PSScriptRoot
+$isWorktree = ($ws -match '[\\/]\.worktrees[\\/]pro-') -or (Test-Path -LiteralPath (Join-Path $ws ".git") -PathType Leaf)
 $globalConfig = Join-Path $HOME ".gemini\config"
 
 # ------------------------------------------------------------------------------
@@ -68,22 +69,40 @@ $pairedArtifacts = @(
     @{ Label = "pro/personas/design-critic.md"; Core = "core\skills\pro\personas\design-critic.md"; Global = "skills\pro\personas\design-critic.md" }
 )
 
-foreach ($item in $pairedArtifacts) {
-    $corePath = Join-Path $ws $item.Core
-    $globalPath = Join-Path $globalConfig $item.Global
-    $coreExists = Test-Path $corePath
-    $globalExists = Test-Path $globalPath
-
-    Assert-Test "Core $($item.Label) mevcut olmali" $coreExists "Bulunamadi: $corePath"
-    Assert-Test "Global $($item.Label) mevcut olmali" $globalExists "Bulunamadi: $globalPath"
-
-    $hashMatch = $false
-    if ($coreExists -and $globalExists) {
-        $hCore = (Get-FileHash $corePath -Algorithm SHA256).Hash
-        $hGlobal = (Get-FileHash $globalPath -Algorithm SHA256).Hash
-        $hashMatch = ($hCore -eq $hGlobal)
+$tempGlobalCfg = $null
+$prevAntiSlopCfg = $env:VIGILES_CONFIG_DIR
+try {
+    $targetConfigRoot = $globalConfig
+    if ($isWorktree) {
+        $tempGlobalCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("vigiles_design_sync_" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
+        New-Item -ItemType Directory -Path $tempGlobalCfg -Force | Out-Null
+        $env:VIGILES_CONFIG_DIR = $tempGlobalCfg
+        & { param($installerPath) & $installerPath } (Join-Path $ws "install.ps1") 6>$null | Out-Null
+        $targetConfigRoot = $tempGlobalCfg
     }
-    Assert-Test "$($item.Label) Core <-> Global SHA256 eslesmeli" $hashMatch "install.ps1 senkronizasyonu eksik veya dosya icerigi farkli"
+
+    foreach ($item in $pairedArtifacts) {
+        $corePath = Join-Path $ws $item.Core
+        $globalPath = Join-Path $targetConfigRoot $item.Global
+        $coreExists = Test-Path $corePath
+        $globalExists = Test-Path $globalPath
+
+        Assert-Test "Core $($item.Label) mevcut olmali" $coreExists "Bulunamadi: $corePath"
+        Assert-Test "Global $($item.Label) mevcut olmali" $globalExists "Bulunamadi: $globalPath"
+
+        $hashMatch = $false
+        if ($coreExists -and $globalExists) {
+            $hCore = (Get-FileHash $corePath -Algorithm SHA256).Hash
+            $hGlobal = (Get-FileHash $globalPath -Algorithm SHA256).Hash
+            $hashMatch = ($hCore -eq $hGlobal)
+        }
+        Assert-Test "$($item.Label) Core <-> Global SHA256 eslesmeli" $hashMatch "install.ps1 senkronizasyonu eksik veya dosya icerigi farkli"
+    }
+} finally {
+    $env:VIGILES_CONFIG_DIR = $prevAntiSlopCfg
+    if ($tempGlobalCfg -and (Test-Path -LiteralPath $tempGlobalCfg)) {
+        Remove-Item -LiteralPath $tempGlobalCfg -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # ------------------------------------------------------------------------------

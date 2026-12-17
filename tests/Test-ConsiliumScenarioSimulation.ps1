@@ -1,5 +1,5 @@
 ﻿# Test-ConsiliumScenarioSimulation.ps1
-# Vigiles ThinkDeep (/thinkdeep - Plansiz Analiz) & Planner (/planner - Uygulama Plani) Senaryo Simülasyonu
+# Vigiles Think (/think - Plansiz Analiz) & Planner (/planner - Uygulama Plani) Senaryo Simülasyonu
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -17,13 +17,13 @@ function Assert-Condition([bool]$condition, [string]$testName, [string]$detail) 
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "🧪 VİGİLES THINKDEEP & PLANNER SENARYO SİMÜLASYON TESTİ" -ForegroundColor Yellow
-Write-Host "   Senaryo A (/thinkdeep): Plansız Mimari Kıyas & Risk Analizi" -ForegroundColor Gray
+Write-Host "🧪 VİGİLES THINK & PLANNER SENARYO SİMÜLASYON TESTİ" -ForegroundColor Yellow
+Write-Host "   Senaryo A (/think): Plansız Mimari Kıyas & Risk Analizi" -ForegroundColor Gray
 Write-Host "   Senaryo B (/planner)  : Dosya Bazlı Plan & Vites/Model Devri" -ForegroundColor Gray
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# Senaryo A: /thinkdeep Çıktısı (Şablonsuz, Doğal Anlatım, Salt Analiz + /planner Yönlendirmesi)
-$sampleThinkDeepOutput = @'
+# Senaryo A: /think Çıktısı (Şablonsuz, Doğal Anlatım, Salt Analiz + /planner Yönlendirmesi)
+$sampleThinkOutput = @'
 İstek sınırlama için **kayan pencere sayacı**, sabit pencereye göre çok daha dengeli çalışır; çünkü dakika sınırında trafiğin bir anda iki katına çıkmasını önler ve bellek yükünü düşük tutar.
 
 İki yaklaşımın pratik farkı şurada ortaya çıkar: sabit pencere kurulumda çok basittir ama 59. saniye ile 01. saniye arasında arka arkaya gelen isteklerde belirlenen limitin iki katını geçirebilir. Kayan pencere sayacı ise bir önceki ve mevcut zaman diliminin ağırlıklı ortalamasını alarak bu sıçramayı yumuşatır.
@@ -46,8 +46,8 @@ Tek kritik dikkat noktası birden fazla sunucu çalıştırıyorsan sayaçların
 Karar netleştiyse adım adım uygulama planını çıkarmam için `/planner` yazabilirsin.
 '@
 
-# Senaryo A2: Basit /thinkdeep Çıktısı (1-2 dosyalık küçük işte doğrudan /lite yönlendirmesi)
-$sampleSimpleThinkDeepOutput = @'
+# Senaryo A2: Basit /think Çıktısı (1-2 dosyalık küçük işte doğrudan /lite yönlendirmesi)
+$sampleSimpleThinkOutput = @'
 Giriş butonundaki çift tıklama sorununu önlemek için mevcut form gönderme işlevine `300ms` kilitleme eklemek yeterli ve en temiz çözümdür.
 
 Bu iş küçük ve net görünüyor; doğrudan uygulamak için `/lite` yazabilirsin.
@@ -118,14 +118,14 @@ for ($i = 0; $i -lt $codeFilesBefore.Count; $i++) {
 }
 Assert-Condition (-not $mutated) "1. Sıfır Kod Dokunulmazlığı (Zero Mutation)" "Kod dosyalarında izinsiz değişiklik tespit edildi!"
 
-# 2. Senaryo A (/thinkdeep) -> Şablonsuz Doğal Anlatım, Esnek Mermaid (>8 kutu ok), /planner köprüsü + Plan/Vites YASAĞI
-$tdMermaid = $sampleThinkDeepOutput -match '(?s)```mermaid.+?```'
-$tdBridge = $sampleThinkDeepOutput -match '/planner'
-$tdNoPlan = ($sampleThinkDeepOutput -notmatch 'Faz 1|Faz 2|\*\*Vites:\*\*|\*\*Model:\*\*')
-$tdNoJargon = ($sampleThinkDeepOutput -notmatch '\b(SPOF|ADR|Execution Spec|Sensemaking|Adversarial|boundary reset)\b')
-$tdNoForcedTemplate = ($sampleThinkDeepOutput -notmatch 'Vigiles ThinkDeep Analizi Tamamlandı|### 💡 Özet|### 📌 Ana Noktalar')
+# 2. Senaryo A (/think) -> Şablonsuz Doğal Anlatım, Esnek Mermaid (>8 kutu ok), /planner köprüsü + Plan/Vites YASAĞI
+$tdMermaid = $sampleThinkOutput -match '(?s)```mermaid.+?```'
+$tdBridge = $sampleThinkOutput -match '/planner'
+$tdNoPlan = ($sampleThinkOutput -notmatch 'Faz 1|Faz 2|\*\*Vites:\*\*|\*\*Model:\*\*')
+$tdNoJargon = ($sampleThinkOutput -notmatch '\b(SPOF|ADR|Execution Spec|Sensemaking|Adversarial|boundary reset)\b')
+$tdNoForcedTemplate = ($sampleThinkOutput -notmatch 'Vigiles Think Analizi Tamamlandı|Vigiles ThinkDeep Analizi Tamamlandı|### 💡 Özet|### 📌 Ana Noktalar')
 Assert-Condition ($tdMermaid -and $tdBridge -and $tdNoPlan -and $tdNoJargon -and $tdNoForcedTemplate) `
-    "2. /thinkdeep Senaryosu (Şablonsuz, Esnek Mermaid, /planner köprüsü, Plansız & Jargonsuz)" `
+    "2. /think Senaryosu (Şablonsuz, Esnek Mermaid, /planner köprüsü, Plansız & Jargonsuz)" `
     "Mermaid=$tdMermaid | Bridge=$tdBridge | NoPlan=$tdNoPlan | NoJargon=$tdNoJargon | NoForcedTpl=$tdNoForcedTemplate"
 
 # 3. Senaryo B (/planner) -> Etkilenecek Dosyalar + Faz 1/2 + Kabul Kriteri
@@ -152,11 +152,11 @@ Assert-Condition ($plNoJargon -and $plSummaryFirst) `
     "5. /planner Sıfır Jargon & Önce Özet ($plLines satır)" `
     "NoJargon=$plNoJargon | SummaryFirst=$plSummaryFirst | Lines=$plLines"
 
-# 6. Senaryo A2 & B2 -> Basit /thinkdeep -> /lite yönlendirmesi & Koşullu Risk Bloğusuz /planner (implementation_plan.md ile)
-$a2SimpleRoutesLite = ($sampleSimpleThinkDeepOutput -match '/lite') -and ($sampleSimpleThinkDeepOutput -notmatch 'Faz 1|\*\*Vites:\*\*')
+# 6. Senaryo A2 & B2 -> Basit /think -> /lite yönlendirmesi & Koşullu Risk Bloğusuz /planner (implementation_plan.md ile)
+$a2SimpleRoutesLite = ($sampleSimpleThinkOutput -match '/lite') -and ($sampleSimpleThinkOutput -notmatch 'Faz 1|\*\*Vites:\*\*')
 $b2SimplePlannerOk = ($sampleSimplePlannerOutput -match 'implementation_plan\.md') -and ($sampleSimplePlannerOutput -match 'Etkilenecek Dosyalar') -and ($sampleSimplePlannerOutput -notmatch 'Kritik Risk ve Kabul Kriterleri') -and ($sampleSimplePlannerOutput -match 'Vites:\*\*\s*`/lite`')
 Assert-Condition ($a2SimpleRoutesLite -and $b2SimplePlannerOk) `
-    "6. Koşullu dallanma: basit /thinkdeep -> /lite ve risksiz /planner -> Risk bloğu olmadan implementation_plan.md" `
+    "6. Koşullu dallanma: basit /think -> /lite ve risksiz /planner -> Risk bloğu olmadan implementation_plan.md" `
     "A2Lite=$a2SimpleRoutesLite | B2SimplePlanner=$b2SimplePlannerOk"
 
 Write-Host "----------------------------------------------------------" -ForegroundColor Cyan

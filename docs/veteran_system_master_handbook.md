@@ -101,7 +101,7 @@ Sistem oturum izolasyonu ve güvenliğini üç hafif çekirdek katmanıyla yür�
 │   ├── vigiles_session_hook.ps1               # /pro & /lite Oturum ve Worktree Başlatıcısı
 │   ├── sentinel_guard.ps1                     # Zero-Leak, Anti-Bloat & Worktree Yol Kalkanı
 │   ├── command_watchdog.ps1                   # Evrensel Sıkışan Komut Önleyici
-│   ├── think_readonly_guard.ps1               # /think, /thinkdeep & /planner Salt-Okunur Kanca
+│   ├── think_readonly_guard.ps1               # /think (/t), /thinkquick, /planner & /summary Salt-Okunur Kanca
 │   ├── session_file_ledger.ps1                # Çoklu Sohbet Dosya Zimmeti
 │   ├── git_push_manager.ps1                   # Seçici /pushprep -> /push Dağıtım Yöneticisi
 │   └── gece_nobetci.ps1                       # 03:00 Gece Nöbetçisi Denetçisi
@@ -113,16 +113,16 @@ Sistem oturum izolasyonu ve güvenliğini üç hafif çekirdek katmanıyla yür�
 │   └── mcp_bridges.json                       # MCP Köprüleri
 └── skills/
     ├── pro/                                   # Otonom Vigiles Yeteneği & Rol Kartları
-    ├── think/, thinkdeep/ & planner/          # Hızlı Düşünce (/think), Consilium (/thinkdeep) & Planlayıcı (/planner)
+    ├── thinkquick/, think/, t/, summary/ & planner/ # Hızlı Düşünce (/thinkquick), Consilium (/think, /t), Özet (/summary) & Planlayıcı (/planner)
     ├── lite/ & vigiles-light/                 # Vigiles Light (/lite) Cerrahi Müdahale Protokolü
     └── push/, merge/, chatdiff/, rapor/, gitignore/
 
 Workspace (Proje Kök Dizini)
 ├── DURUM.md                                   # Canlı Şantiye Defteri (Son durum & karne)
 ├── KURALLAR.md                                # Şirket Anayasası (KURAL-001 - KURAL-029)
-├── tests/                                     # 14 Paket Sistem, İzolasyon & Kaos Testleri
+├── tests/                                     # 15 Paket Sistem, İzolasyon & Kaos Testleri
 ├── install.ps1                                # Taşınabilir & Hook-Merge Destekli Kurulum Betiği
-└── Run-MasterVerification.ps1                 # Konsolide 14/14 Sistem Doğrulayıcı
+└── Run-MasterVerification.ps1                 # Konsolide 15/15 Sistem Doğrulayıcı
 ```
 
 ---

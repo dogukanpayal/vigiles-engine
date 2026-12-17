@@ -239,7 +239,7 @@ function Test-ReadOnlyCommand([string]$commandLine) {
     foreach ($node in $allNodes) {
         $nodeType = $node.GetType().Name
         if ($nodeType -in $blockedAstTypes) {
-            return @{ allowed = $false; reason = "Salt-okunur /think, /thinkdeep & /planner modunda dosya yonlendirme, atama veya metot cagrisi ($nodeType) engellendi." }
+            return @{ allowed = $false; reason = "Salt-okunur /think, /thinkquick & /planner modunda dosya yonlendirme, atama veya metot cagrisi ($nodeType) engellendi." }
         }
     }
 
@@ -426,23 +426,20 @@ function Test-ReadOnlyCommand([string]$commandLine) {
             continue
         }
 
-        return @{ allowed = $false; reason = "Salt-okunur /think, /thinkdeep & /planner modunda bu komut ($rawCmdName) izin verilen arastirma listesinde degildir." }
+        return @{ allowed = $false; reason = "Salt-okunur /think, /thinkquick & /planner modunda bu komut ($rawCmdName) izin verilen arastirma listesinde degildir." }
     }
 
     return @{ allowed = $true; reason = "" }
 }
 
-function Read-PersistedThinkMode([string]$stateFilePath) {
-    if ([string]::IsNullOrWhiteSpace($stateFilePath) -or -not (Test-Path $stateFilePath)) {
+function Clear-LegacyThinkModeFile([string]$stateFilePath) {
+    if ([string]::IsNullOrWhiteSpace($stateFilePath)) {
         return $null
     }
     try {
-        $persisted = ([System.IO.File]::ReadAllText($stateFilePath, [System.Text.Encoding]::UTF8)).Trim().ToLowerInvariant()
-        if ($persisted -in @("think", "mind", "sor")) {
-            return $persisted
+        if (Test-Path -LiteralPath $stateFilePath) {
+            Remove-Item -LiteralPath $stateFilePath -Force -ErrorAction SilentlyContinue
         }
-        # Eski thinkdeep/planner kalicilik dosyalarini temizle (tek turluk moda gectiler)
-        Remove-Item $stateFilePath -Force -ErrorAction SilentlyContinue
     } catch {}
     return $null
 }
@@ -463,50 +460,29 @@ try {
 }
 
 $hookEventName = if ($payload.hookEventName) { [string]$payload.hookEventName } else { "" }
+$stateFile = Get-StateFilePath $payload
+$null = Clear-LegacyThinkModeFile $stateFile
 
 if ($hookEventName -eq "PreInvocation" -and $payload.invocationNum -and [int]$payload.invocationNum -gt 1) {
     Write-HookAllow $hookEventName
 }
 
 $userInput = if ($payload.lastUserInput) { [string]$payload.lastUserInput } else { "" }
-$stateFile = Get-StateFilePath $payload
 $activeMode = $null
 
-if ($userInput -match '^\s*/(think|mind|sor)(\s|$)') {
+if ($userInput -match '^\s*/(thinkquick|think|t|planner)(\s|$)') {
+    # /think, /t, /thinkquick ve /planner yalnizca aktif tek turda salt-okunur kalir; eski .mode kilidini temizle
     $activeMode = $matches[1].ToLowerInvariant()
-    if ($stateFile) {
-        $stateDir = Split-Path $stateFile -Parent
-        if (-not (Test-Path $stateDir)) {
-            try { New-Item -ItemType Directory -Path $stateDir -Force | Out-Null } catch {}
-        }
-        $existing = ""
-        if (Test-Path $stateFile) {
-            try { $existing = (Get-Content -Raw -Encoding UTF8 $stateFile).Trim() } catch {}
-        }
-        if ($existing -ne $activeMode) {
-            try { [System.IO.File]::WriteAllText($stateFile, $activeMode, [System.Text.Encoding]::UTF8) } catch {}
-        }
-    }
-} elseif ($userInput -match '^\s*/(thinkdeep|t|planner)(\s|$)') {
-    # /thinkdeep, /t ve /planner yalnizca aktif tek turda salt-okunur kalir; onceki /think veya eski .mode kilidini temizle
-    $activeMode = $matches[1].ToLowerInvariant()
-    if ($stateFile -and (Test-Path $stateFile)) {
-        try { Remove-Item $stateFile -Force -ErrorAction SilentlyContinue } catch {}
-    }
 } elseif ($userInput -match '^\s*/summary(\s|$)') {
     # /summary aktif tek turda siki salt-okunur & sifir-arac modunda calisir;
-    # mevcut kalici /think kilidini bozmaz, yeni .mode dosyasi olusturmaz (eski thinkdeep/planner kalintisini temizler)
-    $null = Read-PersistedThinkMode $stateFile
+    # yeni .mode dosyasi olusturmaz (eski .mode kilidi zaten temizlendi)
     $activeMode = "summary"
 } elseif ($userInput -match '^\s*/compact(\s|$)') {
-    $activeMode = Read-PersistedThinkMode $stateFile
+    $activeMode = Clear-LegacyThinkModeFile $stateFile
 } elseif ($userInput -match '^\s*/([a-zA-Z0-9_-]+)(\s|$)') {
-    if ($stateFile -and (Test-Path $stateFile)) {
-        try { Remove-Item $stateFile -Force -ErrorAction SilentlyContinue } catch {}
-    }
-    $activeMode = $null
+    $activeMode = Clear-LegacyThinkModeFile $stateFile
 } else {
-    $activeMode = Read-PersistedThinkMode $stateFile
+    $activeMode = Clear-LegacyThinkModeFile $stateFile
 }
 
 if ($hookEventName -ne "PreToolUse") {
@@ -615,19 +591,19 @@ if ($toolName -in $writeTools) {
     if (Test-AllowedPlannerImplementationPlanWrite $payload $activeMode $toolName $toolArgs) {
         Write-HookAllow $hookEventName
     }
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Bu moddayken hi\u00e7bir dosya yazma, olu\u015fturma veya kod de\u011fi\u015ftirme i\u015flemi yap\u0131lamaz. T\u00fcm \u00e7\u0131kt\u0131lar\u0131 do\u011frudan sohbet i\u00e7inde sunun. Kod de\u011fi\u015fikli\u011fine ge\u00e7mek i\u00e7in /lite veya /pro komutunu kullan\u0131n.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkquick & /planner]: Bu moddayken hi\u00e7bir dosya yazma, olu\u015fturma veya kod de\u011fi\u015ftirme i\u015flemi yap\u0131lamaz. T\u00fcm \u00e7\u0131kt\u0131lar\u0131 do\u011frudan sohbet i\u00e7inde sunun. Kod de\u011fi\u015fikli\u011fine ge\u00e7mek i\u00e7in /lite veya /pro komutunu kullan\u0131n.'
 }
 
 if ($toolName -eq "define_subagent") {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Yeni alt ajan tan\u0131mlama (define_subagent) bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in yaln\u0131zca salt-okunur "research" veya "browser" alt ajan\u0131n\u0131 kullan\u0131n.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkquick & /planner]: Yeni alt ajan tan\u0131mlama (define_subagent) bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in yaln\u0131zca salt-okunur "research" veya "browser" alt ajan\u0131n\u0131 kullan\u0131n.'
 }
 
 if ($toolName -eq "run_workflow") {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Python workflow (run_workflow) dosya yazma riski nedeniyle bu modda engellenmi\u015ftir.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkquick & /planner]: Python workflow (run_workflow) dosya yazma riski nedeniyle bu modda engellenmi\u015ftir.'
 }
 
 if ($toolName -eq "swarm") {
-    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Swarm ajanlar\u0131 kod yazabildi\u011fi i\u00e7in bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in "research" alt ajan\u0131n\u0131 kullan\u0131n.'
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkquick & /planner]: Swarm ajanlar\u0131 kod yazabildi\u011fi i\u00e7in bu modda engellenmi\u015ftir. Ara\u015ft\u0131rma i\u00e7in "research" alt ajan\u0131n\u0131 kullan\u0131n.'
 }
 
 if ($toolName -eq "invoke_subagent") {
@@ -635,7 +611,7 @@ if ($toolName -eq "invoke_subagent") {
     if ($subType -in @("research", "browser")) {
         Write-HookAllow $hookEventName
     }
-    Write-HookDeny "[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: '$subType' t\u00fcr\u00fcndeki alt ajanlar yazma yetkisine sahip olabilece\u011fi i\u00e7in engellendi. Yaln\u0131zca salt-okunur 'research' veya 'browser' alt ajan\u0131na izin verilir."
+    Write-HookDeny "[SALT-OKUNUR KORUMA - /think, /thinkquick & /planner]: '$subType' t\u00fcr\u00fcndeki alt ajanlar yazma yetkisine sahip olabilece\u011fi i\u00e7in engellendi. Yaln\u0131zca salt-okunur 'research' veya 'browser' alt ajan\u0131na izin verilir."
 }
 
 if ($toolName -eq "run_command") {
@@ -645,7 +621,7 @@ if ($toolName -eq "run_command") {
         Write-HookAllow $hookEventName
     }
     $detail = $check.reason
-    Write-HookDeny "[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: $detail Ara\u015ft\u0131rma i\u00e7in read_file, search_web veya salt-okunur komutlar\u0131 (rg, grep, Select-String, Get-ChildItem, Get-Content, git status/log/diff/show) kullan\u0131n."
+    Write-HookDeny "[SALT-OKUNUR KORUMA - /think, /thinkquick & /planner]: $detail Ara\u015ft\u0131rma i\u00e7in read_file, search_web veya salt-okunur komutlar\u0131 (rg, grep, Select-String, Get-ChildItem, Get-Content, git status/log/diff/show) kullan\u0131n."
 }
 
 Write-HookAllow $hookEventName

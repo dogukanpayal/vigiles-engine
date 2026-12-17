@@ -6,6 +6,7 @@ $OutputEncoding           = [System.Text.Encoding]::UTF8
 $ErrorActionPreference    = "Continue"
 
 $repoRoot   = Split-Path -Parent $PSScriptRoot
+$isWorktree = ($repoRoot -match '[\\/]\.worktrees[\\/]pro-') -or (Test-Path -LiteralPath (Join-Path $repoRoot ".git") -PathType Leaf)
 $viewer     = Join-Path $repoRoot "core\scripts\chat_diff_viewer.ps1"
 $skillPath  = Join-Path $repoRoot "core\skills\chatdiff\SKILL.md"
 $ledgerHook = Join-Path $repoRoot "core\scripts\session_file_ledger.ps1"
@@ -123,12 +124,34 @@ $env:VIGILES_CONVERSATION_TITLE = $null
 # ------------------------------------------------------------------------------
 # TEST 1: Dosya Varligi, UTF-8 BOM, Skill & Global Kurulum Senkronizasyonu
 # ------------------------------------------------------------------------------
-$globalViewer = Join-Path $HOME ".gemini\config\scripts\chat_diff_viewer.ps1"
-$globalSkill  = Join-Path $HOME ".gemini\config\skills\chatdiff\SKILL.md"
-$syncViewerOk = (Test-Path -LiteralPath $globalViewer) -and ((Get-FileHash $viewer -Algorithm SHA256).Hash -eq (Get-FileHash $globalViewer -Algorithm SHA256).Hash)
-$syncSkillOk  = (Test-Path -LiteralPath $globalSkill) -and ((Get-FileHash $skillPath -Algorithm SHA256).Hash -eq (Get-FileHash $globalSkill -Algorithm SHA256).Hash)
+$syncViewerOk = $false
+$syncSkillOk  = $false
+$test1Label   = "Test 1: chat_diff_viewer.ps1 mevcut, UTF-8 BOM'lu, chatdiff/SKILL.md mevcut ve ~/.gemini/config senkron olmali"
 
-Assert-ChatDiff "Test 1: chat_diff_viewer.ps1 mevcut, UTF-8 BOM'lu, chatdiff/SKILL.md mevcut ve ~/.gemini/config senkron olmali" `
+if ($isWorktree) {
+    $test1Label = "Test 1: chat_diff_viewer.ps1 mevcut, UTF-8 BOM'lu, chatdiff/SKILL.md mevcut ve worktree install.ps1 izole temp config ile senkron olmali"
+    $tempCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("vigiles_chatdiff_sync_" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
+    $prevCfg = $env:VIGILES_CONFIG_DIR
+    try {
+        New-Item -ItemType Directory -Path $tempCfg -Force | Out-Null
+        $env:VIGILES_CONFIG_DIR = $tempCfg
+        & { param($installerPath) & $installerPath } (Join-Path $repoRoot "install.ps1") 6>$null | Out-Null
+        $tmpViewer = Join-Path $tempCfg "scripts\chat_diff_viewer.ps1"
+        $tmpSkill  = Join-Path $tempCfg "skills\chatdiff\SKILL.md"
+        $syncViewerOk = (Test-Path -LiteralPath $tmpViewer) -and ((Get-FileHash $viewer -Algorithm SHA256).Hash -eq (Get-FileHash $tmpViewer -Algorithm SHA256).Hash)
+        $syncSkillOk  = (Test-Path -LiteralPath $tmpSkill) -and ((Get-FileHash $skillPath -Algorithm SHA256).Hash -eq (Get-FileHash $tmpSkill -Algorithm SHA256).Hash)
+    } finally {
+        $env:VIGILES_CONFIG_DIR = $prevCfg
+        if (Test-Path -LiteralPath $tempCfg) { Remove-Item -LiteralPath $tempCfg -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+} else {
+    $globalViewer = Join-Path $HOME ".gemini\config\scripts\chat_diff_viewer.ps1"
+    $globalSkill  = Join-Path $HOME ".gemini\config\skills\chatdiff\SKILL.md"
+    $syncViewerOk = (Test-Path -LiteralPath $globalViewer) -and ((Get-FileHash $viewer -Algorithm SHA256).Hash -eq (Get-FileHash $globalViewer -Algorithm SHA256).Hash)
+    $syncSkillOk  = (Test-Path -LiteralPath $globalSkill) -and ((Get-FileHash $skillPath -Algorithm SHA256).Hash -eq (Get-FileHash $globalSkill -Algorithm SHA256).Hash)
+}
+
+Assert-ChatDiff $test1Label `
     ((Test-Path -LiteralPath $viewer) -and (Test-HasUtf8Bom $viewer) -and (Test-Path -LiteralPath $skillPath) -and $syncViewerOk -and $syncSkillOk) `
     "Viewer=$(Test-Path -LiteralPath $viewer) | BOM=$(Test-HasUtf8Bom $viewer) | Skill=$(Test-Path -LiteralPath $skillPath) | SyncV=$syncViewerOk | SyncS=$syncSkillOk"
 

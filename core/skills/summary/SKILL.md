@@ -9,7 +9,7 @@ description: >-
 
 # Özetleme Modu (`/summary`)
 
-Bu mod, `/thinkdeep` başta olmak üzere sohbette üretilmiş uzun bir çıktıyı **ekstra araştırma yapmadan, dosya değiştirmeden ve göz yormadan** tek bakışta okunabilir özete damıtmak için vardır.
+Bu mod, `/think` başta olmak üzere sohbette üretilmiş uzun bir çıktıyı **ekstra araştırma yapmadan, dosya değiştirmeden ve göz yormadan** tek bakışta okunabilir özete damıtmak için vardır.
 
 ---
 
@@ -35,4 +35,4 @@ Bu mod, `/thinkdeep` başta olmak üzere sohbette üretilmiş uzun bir çıktıy
 
 5. **Oturum Akışı & `/compact` Farkı**
    - `/compact` gibi sohbet geçmişini sıkıştırıp silmez; yalnızca kullanıcının önceki çıktıyı hızlıca okuyabilmesi için özet üretir.
-   - Aktif bir `/think` sohbetindeyken çağrıldığında `/think` kalıcı salt-okunur kilidini bozmaz; diğer sohbetlerde yalnızca bu tek tur için kilit uygular.
+   - Yalnızca `/summary` komutunun gönderildiği aktif tek tur boyunca sıkı salt-okunur ve sıfır-araç kilit uygular; sonraki mesajlarda kilidi açık bırakmaz (`/think`, `/thinkquick` ve `/planner` gibi tek turluk koruma).

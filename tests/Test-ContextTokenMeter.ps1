@@ -91,6 +91,7 @@ Write-Host "VIGILES TDD: CONTEXT TOKEN METER (PostInvocation)" -ForegroundColor 
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $wsRoot = Split-Path -Parent $PSScriptRoot
+$isWorktree = ($wsRoot -match '[\\/]\.worktrees[\\/]pro-') -or (Test-Path -LiteralPath (Join-Path $wsRoot ".git") -PathType Leaf)
 $coreScript = Join-Path $wsRoot "core\scripts\context_token_meter.py"
 $coreHooks = Join-Path $wsRoot "core\hooks.json"
 $masterRunner = Join-Path $wsRoot "Run-MasterVerification.ps1"
@@ -262,25 +263,55 @@ try {
 
     # T9: Kurulum, BOM & Senkron dogrulamasi (kisisel kancalar korunarak)
     $coreHooksObj = [System.IO.File]::ReadAllText($coreHooks, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-    $globalHooksObj = [System.IO.File]::ReadAllText($globalHooks, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
     $coreHookEntry = $coreHooksObj.PSObject.Properties["context-token-meter"].Value
-    $globalHookEntry = $globalHooksObj.PSObject.Properties["context-token-meter"].Value
 
-    $hashMatch = (Test-Path $globalScript) -and
-                 ((Get-FileHash $coreScript -Algorithm SHA256).Hash -eq (Get-FileHash $globalScript -Algorithm SHA256).Hash)
+    $targetScript = $globalScript
+    $targetHooks = $globalHooks
+    $t9Label = "T9. Core <-> Global senkronizasyon, tasinabilir %USERPROFILE%, kisisel kanca ve UTF-8 BOM dogrulanmali"
+
+    if ($isWorktree) {
+        $t9Label = "T9. Worktree install.ps1 izole temp config senkronizasyonu, tasinabilir %USERPROFILE%, kisisel kanca ve UTF-8 BOM dogrulanmali"
+        $tempSyncCfg = Join-Path $tempBase "sync_cfg"
+        New-Item -ItemType Directory -Path $tempSyncCfg -Force | Out-Null
+        $utf8NoBomSeed = New-Object System.Text.UTF8Encoding($false)
+        $seedHooks = @{
+            "statuslantern" = @{
+                PostInvocation = @(
+                    @{ type = "command"; command = "echo statuslantern-ok"; timeout = 5 }
+                )
+            }
+        } | ConvertTo-Json -Depth 6
+        [System.IO.File]::WriteAllText((Join-Path $tempSyncCfg "hooks.json"), $seedHooks, $utf8NoBomSeed)
+
+        $prevTokenCfg = $env:VIGILES_CONFIG_DIR
+        try {
+            $env:VIGILES_CONFIG_DIR = $tempSyncCfg
+            & { param($installerPath) & $installerPath } (Join-Path $wsRoot "install.ps1") 6>$null | Out-Null
+        } finally {
+            $env:VIGILES_CONFIG_DIR = $prevTokenCfg
+        }
+        $targetScript = Join-Path $tempSyncCfg "scripts\context_token_meter.py"
+        $targetHooks = Join-Path $tempSyncCfg "hooks.json"
+    }
+
+    $targetHooksObj = if (Test-Path $targetHooks) { [System.IO.File]::ReadAllText($targetHooks, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } else { $null }
+    $targetHookEntry = if ($targetHooksObj) { $targetHooksObj.PSObject.Properties["context-token-meter"].Value } else { $null }
+
+    $hashMatch = (Test-Path $targetScript) -and
+                 ((Get-FileHash $coreScript -Algorithm SHA256).Hash -eq (Get-FileHash $targetScript -Algorithm SHA256).Hash)
     $hooksPortable = ($null -ne $coreHookEntry) -and
                      ($coreHookEntry.enabled -eq $true) -and
                      ([string]$coreHookEntry.PostInvocation[0].command -match '%USERPROFILE%') -and
                      ([string]$coreHookEntry.PostInvocation[0].command -match 'context_token_meter\.py')
-    $globalSynced = ($null -ne $globalHookEntry) -and
-                    ($globalHookEntry.enabled -eq $true) -and
-                    ([string]$globalHookEntry.PostInvocation[0].command -match 'context_token_meter\.py') -and
-                    ($null -ne $globalHooksObj.PSObject.Properties["statuslantern"])
+    $targetSynced = ($null -ne $targetHookEntry) -and
+                    ($targetHookEntry.enabled -eq $true) -and
+                    ([string]$targetHookEntry.PostInvocation[0].command -match 'context_token_meter\.py') -and
+                    ($null -ne $targetHooksObj.PSObject.Properties["statuslantern"])
     $bomOk = (Test-HasUtf8Bom $PSCommandPath) -and (Test-HasUtf8Bom $masterRunner)
 
-    Assert-Test "T9. Core <-> Global senkronizasyon, tasinabilir %USERPROFILE%, kisisel kanca ve UTF-8 BOM dogrulanmali" `
-        ($hashMatch -and $hooksPortable -and $globalSynced -and $bomOk) `
-        "Hash=$hashMatch | Portable=$hooksPortable | GlobalSynced=$globalSynced | BOM=$bomOk"
+    Assert-Test $t9Label `
+        ($hashMatch -and $hooksPortable -and $targetSynced -and $bomOk) `
+        "Hash=$hashMatch | Portable=$hooksPortable | TargetSynced=$targetSynced | BOM=$bomOk"
 
 } catch {
     Assert-Test "Beklenmeyen Test Hatasi Olmamali" $false "$($_.Exception.Message)"
