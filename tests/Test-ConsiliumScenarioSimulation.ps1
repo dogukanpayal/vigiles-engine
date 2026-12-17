@@ -46,9 +46,16 @@ Tek kritik dikkat noktası birden fazla sunucu çalıştırıyorsan sayaçların
 Karar netleştiyse adım adım uygulama planını çıkarmam için `/planner` yazabilirsin.
 '@
 
-# Senaryo B: /planner Çıktısı (Etkilenen Dosyalar + Faz 1/2 + Kabul Kriteri + Tek Vites/Model)
+# Senaryo A2: Basit /thinkdeep Çıktısı (1-2 dosyalık küçük işte doğrudan /lite yönlendirmesi)
+$sampleSimpleThinkDeepOutput = @'
+Giriş butonundaki çift tıklama sorununu önlemek için mevcut form gönderme işlevine `300ms` kilitleme eklemek yeterli ve en temiz çözümdür.
+
+Bu iş küçük ve net görünüyor; doğrudan uygulamak için `/lite` yazabilirsin.
+'@
+
+# Senaryo B: /planner Çıktısı (Kritik Riskli İş -> implementation_plan.md + Etkilenen Dosyalar + Faz 1/2 + Kritik Risk/Kriter + Tek Vites/Model)
 $samplePlannerOutput = @'
-🗺️ **Vigiles Planner: Uygulama Planı Hazır**
+🗺️ **Vigiles Planner: Uygulama Planı Hazır** ([implementation_plan.md](file:///C:/Users/Dogukan/.gemini/antigravity/brain/demo/implementation_plan.md))
 
 ### 💡 Özet
 Seçilen kayan pencere sayacı ara katmana eklenecek ve tekil birim testlerle doğrulanacak. Mevcut API sözleşmesi bozulmadan iki aşamada devreye alınacak.
@@ -72,6 +79,29 @@ Seçilen kayan pencere sayacı ara katmana eklenecek ve tekil birim testlerle do
 🚀 **Öneri:**
 - **Vites:** `/pro`
 - **Model:** `Gemini 4 Hydrogen (XHigh)`
+'@
+
+# Senaryo B2: Basit/Risksiz /planner Çıktısı (Kritik Risk ve Kabul Kriterleri bloğu olmadan + implementation_plan.md bağlantısı + /lite)
+$sampleSimplePlannerOutput = @'
+🗺️ **Vigiles Planner: Uygulama Planı Hazır** ([implementation_plan.md](file:///C:/Users/Dogukan/.gemini/antigravity/brain/demo/implementation_plan.md))
+
+### 💡 Özet
+Profil başlığındaki boşluk değeri bileşen dosyasında güncellenecek ve mevcut düzen testiyle doğrulanacak.
+
+### 📂 Etkilenecek Dosyalar
+| Dosya | Yapılacak İş | Tür |
+| :--- | :--- | :--- |
+| `src/components/ProfileHeader.tsx` | Üst boşluk sınıfı güncellenir | Güncelleme |
+
+### 🗺️ Uygulama Adımları
+- **Faz 1 (Çekirdek Değişiklik):** Başlık hizalama boşluğu düzeltilir.
+- **Faz 2 (Test & Doğrulama):** Bileşen birim testi çalıştırılır.
+
+---
+
+🚀 **Öneri:**
+- **Vites:** `/lite`
+- **Model:** `Gemini 4 Hydrogen (Medium)`
 '@
 
 # 1. Zero Code Mutation Kontrolü
@@ -121,6 +151,13 @@ $plSummaryFirst = ($samplePlannerOutput -match '### 💡 Özet') -and ($plLines 
 Assert-Condition ($plNoJargon -and $plSummaryFirst) `
     "5. /planner Sıfır Jargon & Önce Özet ($plLines satır)" `
     "NoJargon=$plNoJargon | SummaryFirst=$plSummaryFirst | Lines=$plLines"
+
+# 6. Senaryo A2 & B2 -> Basit /thinkdeep -> /lite yönlendirmesi & Koşullu Risk Bloğusuz /planner (implementation_plan.md ile)
+$a2SimpleRoutesLite = ($sampleSimpleThinkDeepOutput -match '/lite') -and ($sampleSimpleThinkDeepOutput -notmatch 'Faz 1|\*\*Vites:\*\*')
+$b2SimplePlannerOk = ($sampleSimplePlannerOutput -match 'implementation_plan\.md') -and ($sampleSimplePlannerOutput -match 'Etkilenecek Dosyalar') -and ($sampleSimplePlannerOutput -notmatch 'Kritik Risk ve Kabul Kriterleri') -and ($sampleSimplePlannerOutput -match 'Vites:\*\*\s*`/lite`')
+Assert-Condition ($a2SimpleRoutesLite -and $b2SimplePlannerOk) `
+    "6. Koşullu dallanma: basit /thinkdeep -> /lite ve risksiz /planner -> Risk bloğu olmadan implementation_plan.md" `
+    "A2Lite=$a2SimpleRoutesLite | B2SimplePlanner=$b2SimplePlannerOk"
 
 Write-Host "----------------------------------------------------------" -ForegroundColor Cyan
 if ($failures -eq 0) {

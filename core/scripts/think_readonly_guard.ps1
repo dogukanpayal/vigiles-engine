@@ -520,6 +520,76 @@ if (-not $toolCall) {
 $toolName = if ($toolCall.name) { ([string]$toolCall.name).ToLowerInvariant() } else { "" }
 $toolArgs = $toolCall.args
 
+function Test-StrictAbsoluteWindowsPath([string]$rawPath) {
+    if ([string]::IsNullOrWhiteSpace($rawPath)) { return $false }
+    if ($rawPath -ne $rawPath.Trim()) { return $false }
+    if ($rawPath.EndsWith(".")) { return $false }
+    if ($rawPath -match '(^|[\\/])\.\.([\\/]|$)') { return $false }
+    if (-not ($rawPath -match '^([a-zA-Z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)')) { return $false }
+    if ($rawPath.Length -gt 2 -and $rawPath.IndexOf(':', 2) -ge 0) { return $false }
+    return $true
+}
+
+function Test-AllowedPlannerImplementationPlanWrite($payload, [string]$activeMode, [string]$toolName, $toolArgs) {
+    if ($activeMode -ne "planner") {
+        return $false
+    }
+    if ($toolName -notin @("write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content")) {
+        return $false
+    }
+    if (-not $toolArgs) {
+        return $false
+    }
+
+    $pathPropNames = @("path", "targetfile", "target_file")
+    $targetPaths = [System.Collections.Generic.List[string]]::new()
+    foreach ($prop in $toolArgs.PSObject.Properties) {
+        if ($prop.Name -and ($prop.Name.ToLowerInvariant() -in $pathPropNames)) {
+            $val = if ($null -ne $prop.Value) { [string]$prop.Value } else { "" }
+            if (-not [string]::IsNullOrWhiteSpace($val)) {
+                $targetPaths.Add($val)
+            }
+        }
+    }
+    if ($targetPaths.Count -eq 0) {
+        return $false
+    }
+
+    $artifactDir = if ($payload.artifactDirectoryPath) { [string]$payload.artifactDirectoryPath } else { "" }
+    if ([string]::IsNullOrWhiteSpace($artifactDir) -and $payload.conversationId) {
+        $cid = [string]$payload.conversationId
+        if ($cid -match '^[a-zA-Z0-9\-_]+$') {
+            $artifactDir = Join-Path $HOME ".gemini\antigravity\brain\$cid"
+        }
+    }
+    if (-not (Test-StrictAbsoluteWindowsPath $artifactDir)) {
+        return $false
+    }
+
+    try {
+        $normalizedArtDir = $artifactDir.Replace('/', '\')
+        $expectedPlanPath = [System.IO.Path]::GetFullPath((Join-Path $normalizedArtDir "implementation_plan.md"))
+        foreach ($rawTargetPath in $targetPaths) {
+            if (-not (Test-StrictAbsoluteWindowsPath $rawTargetPath)) {
+                return $false
+            }
+            if ($rawTargetPath -match '[\\/]$') {
+                return $false
+            }
+            $resolvedTarget = [System.IO.Path]::GetFullPath($rawTargetPath.Replace('/', '\'))
+            if (-not [System.IO.Path]::GetFileName($resolvedTarget).Equals("implementation_plan.md", [System.StringComparison]::OrdinalIgnoreCase)) {
+                return $false
+            }
+            if (-not $resolvedTarget.Equals($expectedPlanPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return $false
+            }
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 $writeTools = @(
     "write_file",
     "edit_file",
@@ -532,6 +602,9 @@ $writeTools = @(
 )
 
 if ($toolName -in $writeTools) {
+    if (Test-AllowedPlannerImplementationPlanWrite $payload $activeMode $toolName $toolArgs) {
+        Write-HookAllow $hookEventName
+    }
     Write-HookDeny '[SALT-OKUNUR KORUMA - /think, /thinkdeep & /planner]: Bu moddayken hi\u00e7bir dosya yazma, olu\u015fturma veya kod de\u011fi\u015ftirme i\u015flemi yap\u0131lamaz. T\u00fcm \u00e7\u0131kt\u0131lar\u0131 do\u011frudan sohbet i\u00e7inde sunun. Kod de\u011fi\u015fikli\u011fine ge\u00e7mek i\u00e7in /lite veya /pro komutunu kullan\u0131n.'
 }
 

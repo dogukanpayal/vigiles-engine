@@ -104,6 +104,8 @@ if (Test-Path $coreThinkDeep) {
     Assert-Condition ($content -match 'Sıfır Jargon' -and $content -match 'Sade Türkçe') "25. Kural: Sifir Jargon ve Sade Turkce" "Sifir jargon veya sade Turkce kurali eksik"
     $hasInteractiveAsk = ($content -match 'ask_question') -and ($content -match 'Zorunlu Etkileşimli Şıklı Pencere') -and ($content -match 'Yalnızca Soru Gerektiğinde Aç') -and ($content -match 'Tek Tur')
     Assert-Condition $hasInteractiveAsk "26. Kural: Kosullu zorunlu ask_question sikli soru penceresi ve Tek Tur kilit" "InteractiveAsk=$hasInteractiveAsk"
+    $hasSmartRouting = ($content -match '/lite') -and ($content -match '/planner') -and ($content -match '1–2 dosyalık') -and ($content -match 'şüphe/risk|şüpheli')
+    Assert-Condition $hasSmartRouting "26b. /thinkdeep akilli yonlendirme (1-2 dosyalik basit iste /lite, karmasik/suphelide /planner)" "SmartRouting=$hasSmartRouting"
 }
 
 # 4. Vigiles Planner (/planner) Icerik ve Devir Koprusu Denetimi
@@ -118,6 +120,12 @@ if (Test-Path $corePlanner) {
     Assert-Condition ($pContent -match '/pro' -and $pContent -match '/lite' -and $pContent -match '19 Elemanlı Kadro') "32. /planner -> /pro ve /lite devir koprusu" "/pro, /lite veya 19 Elemanli Kadro referansi eksik"
     Assert-Condition ($pContent -match 'Carbon' -and $pContent -match 'Argon' -and $pContent -match 'Hydrogen' -and $pContent -match 'XHigh') "33. /planner Gemini 4 Model & Efor Matrisi" "Carbon/Argon/Hydrogen veya XHigh tanimi eksik"
     Assert-Condition (($pContent -match '\*\*Vites:\*\*') -and ($pContent -match '\*\*Model:\*\*') -and ($pContent -notmatch 'Seçenek B|\*\*Alternatif:\*\*|Alternatif \(Seçenek B\)')) "34. /planner Minimal Teslimat Sablonu (Alternatifsiz)" "Vites/Model satiri eksik veya yasakli Alternatif/Secenek B kalintisi var"
+
+    $hasDualPlan = ($pContent -match 'implementation_plan\.md') -and ($pContent -match 'RequestFeedback:\s*false') -and ($pContent -match 'hiçbir format, bölüm, madde veya satır/uzunluk kotası uygulanmaz')
+    $hasCondRiskAndAsk = ($pContent -match 'yalnızca gerçekten gerekli ve kritikse') -and ($pContent -match 'ask_question') -and ($pContent -match 'Yalnızca Soru Gerektiğinde Aç')
+    $archFile = Join-Path $ws "core\skills\pro\personas\lead-architect.md"
+    $archHasImplPlan = (Test-Path $archFile) -and ((Get-Content -Raw -Encoding UTF8 $archFile) -match 'implementation_plan\.md')
+    Assert-Condition ($hasDualPlan -and $hasCondRiskAndAsk -and $archHasImplPlan) "34b. /planner ikili plan (implementation_plan.md + RequestFeedback:false), kosullu risk/ask_question ve lead-architect baglantisi" "DualPlan=$hasDualPlan | CondRiskAsk=$hasCondRiskAndAsk | ArchImplPlan=$archHasImplPlan"
 }
 
 # 5. Hooks ve Dosya Senkronizasyonu
@@ -297,6 +305,88 @@ try {
         toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
     }
     Assert-Condition (($legacyPlainAllow -match '"decision"\s*:\s*"allow"') -and $legacyCleaned -and ($legacyCompactAllow -match '"decision"\s*:\s*"allow"') -and $legacyPlannerCleaned -and (-not (Test-Path $modeFile)) -and ($writeAfterExit -match '"decision"\s*:\s*"allow"')) "41. Eski thinkdeep/planner .mode kalintilari gormezden gelinip temizlenmeli ve /pro /think kilidini acmali" "LegacyPlain=$legacyPlainAllow | LegacyCompact=$legacyCompactAllow | WriteExit=$writeAfterExit"
+
+    # 42. /planner oturumunda yalnizca <artifactDirectoryPath>/implementation_plan.md yazimina izin verilmeli (pozitif + alternatif argumanlar + cid fallback)
+    $tempArtDir = Join-Path $tempCfg "artifacts\$cid"
+    New-Item -ItemType Directory -Path $tempArtDir -Force | Out-Null
+    $implPlanBackslash = Join-Path $tempArtDir "implementation_plan.md"
+    $implPlanFwd = $implPlanBackslash.Replace('\', '/')
+    $implPlanUpper = Join-Path $tempArtDir "IMPLEMENTATION_PLAN.MD"
+    $cidFallbackPlan = Join-Path $HOME ".gemini\antigravity\brain\$cid\implementation_plan.md"
+
+    $plImplWriteAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        artifactDirectoryPath = $tempArtDir
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "write_file"; args = @{ Path = $implPlanBackslash; Content = "# Plan" } }
+    }
+    $plImplEditFwdAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        artifactDirectoryPath = $tempArtDir
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "edit_file"; args = @{ Path = $implPlanFwd; Target = "# Plan"; Replacement = "# Plan v2" } }
+    }
+    $plTargetFileAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        artifactDirectoryPath = $tempArtDir
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "write_to_file"; args = @{ TargetFile = $implPlanUpper; CodeContent = "# Plan" } }
+    }
+    $plLowerPathAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        artifactDirectoryPath = $tempArtDir
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "replace_file_content"; args = @{ target_file = $implPlanBackslash } }
+    }
+    $plCidFallbackAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $cid
+        artifactDirectoryPath = ""
+        lastUserInput = "/planner yeni modulu planla"
+        toolCall = @{ name = "write_file"; args = @{ path = $cidFallbackPlan; Content = "# Fallback" } }
+    }
+    Assert-Condition (($plImplWriteAllow -match '"decision"\s*:\s*"allow"') -and ($plImplEditFwdAllow -match '"decision"\s*:\s*"allow"') -and ($plTargetFileAllow -match '"decision"\s*:\s*"allow"') -and ($plLowerPathAllow -match '"decision"\s*:\s*"allow"') -and ($plCidFallbackAllow -match '"decision"\s*:\s*"allow"')) "42. /planner turunda implementation_plan.md (Path/TargetFile/path/target_file, buyuk-kucuk harf ve cid fallback) allow olmali" "Write=$plImplWriteAllow | EditFwd=$plImplEditFwdAllow | TargetFile=$plTargetFileAllow | Lower=$plLowerPathAllow | CidFb=$plCidFallbackAllow"
+
+    # 43. implementation_plan.md istisnasi sinir/guvenlik testleri (traversal, surucu-goreli, nokta/bosluk, coklu arg atlatma, prefix, run_command, diger modlar -> hepsi deny)
+    $negCases = @(
+        @{ Name = "proje ici implementation_plan.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "C:\temp\project\implementation_plan.md"; Content = "x" } },
+        @{ Name = "artifact icinde DURUM.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = (Join-Path $tempArtDir "DURUM.md"); Content = "x" } },
+        @{ Name = "artifact alt klasor implementation_plan.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = (Join-Path $tempArtDir "sub\implementation_plan.md"); Content = "x" } },
+        @{ Name = "prefix hilesi implementation_plan.md.bak"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "$implPlanBackslash.bak"; Content = "x" } },
+        @{ Name = "delete_file implementation_plan.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "delete_file"; Args = @{ Path = $implPlanBackslash } },
+        @{ Name = "apply_patch implementation_plan.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "apply_patch"; Args = @{ Path = $implPlanBackslash } },
+        @{ Name = "run_command Set-Content implementation_plan.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "run_command"; Args = @{ CommandLine = "Set-Content -Path `"$implPlanBackslash`" -Value x" } },
+        @{ Name = "hedef path traversal (..)"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "$tempArtDir\sub\..\implementation_plan.md"; Content = "x" } },
+        @{ Name = "artifactDirectoryPath ici traversal (..)"; Input = "/planner planla"; Art = "$tempArtDir\..\project"; Cid = $cid; Tool = "write_file"; Args = @{ Path = (Join-Path (Split-Path $tempArtDir -Parent) "project\implementation_plan.md"); Content = "x" } },
+        @{ Name = "surucu-goreli koksuz yol (\implementation_plan.md)"; Input = "/planner planla"; Art = "C:\"; Cid = $cid; Tool = "write_file"; Args = @{ Path = "\implementation_plan.md"; Content = "x" } },
+        @{ Name = "surucu-goreli C:implementation_plan.md"; Input = "/planner planla"; Art = (Get-Location).Path; Cid = $cid; Tool = "write_file"; Args = @{ Path = "C:implementation_plan.md"; Content = "x" } },
+        @{ Name = "sondaki nokta hilesi (implementation_plan.md.)"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "$implPlanBackslash."; Content = "x" } },
+        @{ Name = "sondaki bosluk hilesi (implementation_plan.md )"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "$implPlanBackslash "; Content = "x" } },
+        @{ Name = "NTFS ADS hilesi (::$DATA)"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "${implPlanBackslash}::`$DATA"; Content = "x" } },
+        @{ Name = "coklu arguman atlatma (Path + farkli TargetFile)"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_to_file"; Args = @{ Path = $implPlanBackslash; TargetFile = "C:\temp\evil.txt"; CodeContent = "x" } },
+        @{ Name = "goreli yol implementation_plan.md"; Input = "/planner planla"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = "implementation_plan.md"; Content = "x" } },
+        @{ Name = "bos artifact + traversal cid"; Input = "/planner planla"; Art = ""; Cid = "../evil"; Tool = "write_file"; Args = @{ Path = $implPlanBackslash; Content = "x" } },
+        @{ Name = "/thinkdeep turunda implementation_plan.md"; Input = "/thinkdeep incele"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = $implPlanBackslash; Content = "x" } },
+        @{ Name = "/think turunda implementation_plan.md"; Input = "/think incele"; Art = $tempArtDir; Cid = $cid; Tool = "write_file"; Args = @{ Path = $implPlanBackslash; Content = "x" } }
+    )
+    $negFails = @()
+    foreach ($nc in $negCases) {
+        $res = Invoke-GuardWithStdin $coreGuard @{
+            hookEventName = "PreToolUse"
+            conversationId = $nc.Cid
+            artifactDirectoryPath = $nc.Art
+            lastUserInput = $nc.Input
+            toolCall = @{ name = $nc.Tool; args = $nc.Args }
+        }
+        if ($res -notmatch '"decision"\s*:\s*"deny"') {
+            $negFails += "$($nc.Name) ($res)"
+        }
+    }
+    Assert-Condition ($negFails.Count -eq 0) "43. implementation_plan.md istisnasi disindaki tum yollar, traversal, surucu-goreli, coklu-arg ve /think-/thinkdeep modlari reddedilmeli (19/19 deny)" ("Kaciranlar: " + ($negFails -join "; "))
 } finally {
     $env:VIGILES_CONFIG_DIR = $prevVigilesCfg
     Remove-Item -Path $tempCfg -Recurse -Force -ErrorAction SilentlyContinue

@@ -31,8 +31,9 @@ Unlike Vigiles Classic (`/pro`, the 19-element execution factory), Vigiles Light
 ### 2. 🚫 UYGULAMA PLANI YASAĞI (No Unsolicited Implementation Plan)
 - `/thinkdeep` modundayken **UYGULAMA PLANI, DEĞİŞECEK DOSYA LİSTESİ, FAZ 1 / FAZ 2 YOL HARİTASI VE `/pro` / `/lite` VİTES-MODEL DEVİR ŞABLONU ÜRETİLMEZ.**
 - Kullanıcı problem, fikir veya mimari hakkında konuşurken kendiliğinden *"şöyle yapalım: Adım 1, Adım 2"* diye kod uygulama planına geçme.
-- Konu olgunlaştığında kullanıcıya yalnızca 1 kısa cümleyle yönlendir:
-  *"Karar netleştiyse adım adım uygulama planını çıkarmam için `/planner` yazabilirsin."*
+- Konu olgunlaştığında işin büyüklüğüne göre yalnızca 1 kısa cümleyle yönlendir:
+  - İş **kesin olarak 1–2 dosyalık, düşük riskli ve bariz basitse** doğrudan `/lite` öner: *"Bu iş küçük ve net görünüyor; doğrudan uygulamak için `/lite` yazabilirsin."*
+  - İş **büyük, karmaşık, çok dosyalıysa veya en ufak şüphe/risk varsa** güvenli tarafta kalıp `/planner` öner: *"Karar netleştiyse adım adım uygulama planını çıkarmam için `/planner` yazabilirsin."*
 
 ### 3. ❓ SOKRATİK DÜĞÜM ÇÖZÜCÜ & ZORUNLU ŞIKLI SORULAR (`ask_question`)
 - Kullanıcı *"Kafam karıştı"*, *"Nereden başlayacağımı bilmiyorum"*, *"Kararsızım"* dediğinde aceleyle çözüm dayatmak yasaktır; problem katmanlarına ayrılarak düğüm adım adım çözülür.
@@ -70,7 +71,7 @@ Unlike Vigiles Classic (`/pro`, the 19-element execution factory), Vigiles Light
     └───────────────────────────────────┬───────────────────────────────┘
                                         │ (Problem & Seçenekler Berraklaştı)
                                         ▼
-      [İSTEĞE BAĞLI GEÇİŞ] ──► "Uygulama planı için `/planner` yazabilirsin."
+      [İSTEĞE BAĞLI GEÇİŞ] ──► "Basitse `/lite`, kapsamlıysa `/planner` yazabilirsin."
 ```
 
 1. **SOKRATES (Düğüm Çözücü & Karar Kolaylaştırıcı)**:
@@ -112,7 +113,7 @@ Kullanıcı `/thinkdeep` ile geldiğinde şu 3 senaryodan hangisinin geçerli ol
 - Zorunlu çıktı kutuları, sabit başlık kalıpları, özet/madde/sütun sayacı veya satır sınırı yoktur; konunun gerektirdiği derinlik ve doğal düzenle doğrudan yanıt verilir.
 - Kritik bir risk varsa vurgulanır; yoksa sırf kalıp dolsun diye risk maddesi yazılmaz.
 - Yanıt sonunda karar veya tercih sorulması gerekiyorsa düz metin listesi yerine `ask_question` şıklı soru penceresi açılır; soru gerekmiyorsa pencere açılmadan yanıt tamamlanır.
-- Konu olgunlaşıp uygulama aşamasına hazır hale gelirse tek kısa cümleyle `/planner` önerilir *(uygulama planı veya vites/model devri basılmaz)*.
+- Konu olgunlaşıp uygulama aşamasına hazır hale gelirse, iş kesin olarak 1–2 dosyalık düşük riskli basit bir işse tek kısa cümleyle `/lite`, kapsamlı veya en ufak şüpheli işse `/planner` önerilir *(uygulama planı veya vites/model devri basılmaz)*.
 
 ---
 
