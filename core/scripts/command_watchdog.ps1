@@ -38,7 +38,7 @@ function Write-Deny([string]$reasonText) {
 
 function Test-IsThinkModeActive($payload) {
     $userInput = if ($payload.lastUserInput) { [string]$payload.lastUserInput } else { "" }
-    if ($userInput -match '^\s*/(thinkdeep|think|mind|sor|planner)(\s|$)') {
+    if ($userInput -match '^\s*/(thinkdeep|t|think|mind|sor|planner|summary)(\s|$)') {
         return $true
     }
     if ($userInput -match '^\s*/([a-zA-Z0-9_-]+)(\s|$)') {
@@ -483,7 +483,7 @@ if (-not $hasValidCustomNotify) {
     $overwrite["NotificationTimeoutSeconds"] = $recommendedNotify
 }
 
-# /think, /thinkdeep, /planner ve hizli salt-okunur komutlarda CommandLine sarmalanmaz (0ms gecikme & AST uyumu)
+# /think, /thinkdeep, /planner, /summary ve hizli salt-okunur komutlarda CommandLine sarmalanmaz (0ms gecikme & AST uyumu)
 if ($isThinkMode -or $isFastRead) {
     Write-Allow $overwrite
 }

@@ -487,12 +487,17 @@ if ($userInput -match '^\s*/(think|mind|sor)(\s|$)') {
             try { [System.IO.File]::WriteAllText($stateFile, $activeMode, [System.Text.Encoding]::UTF8) } catch {}
         }
     }
-} elseif ($userInput -match '^\s*/(thinkdeep|planner)(\s|$)') {
-    # /thinkdeep ve /planner yalnizca aktif tek turda salt-okunur kalir; onceki /think veya eski .mode kilidini temizle
+} elseif ($userInput -match '^\s*/(thinkdeep|t|planner)(\s|$)') {
+    # /thinkdeep, /t ve /planner yalnizca aktif tek turda salt-okunur kalir; onceki /think veya eski .mode kilidini temizle
     $activeMode = $matches[1].ToLowerInvariant()
     if ($stateFile -and (Test-Path $stateFile)) {
         try { Remove-Item $stateFile -Force -ErrorAction SilentlyContinue } catch {}
     }
+} elseif ($userInput -match '^\s*/summary(\s|$)') {
+    # /summary aktif tek turda siki salt-okunur & sifir-arac modunda calisir;
+    # mevcut kalici /think kilidini bozmaz, yeni .mode dosyasi olusturmaz (eski thinkdeep/planner kalintisini temizler)
+    $null = Read-PersistedThinkMode $stateFile
+    $activeMode = "summary"
 } elseif ($userInput -match '^\s*/compact(\s|$)') {
     $activeMode = Read-PersistedThinkMode $stateFile
 } elseif ($userInput -match '^\s*/([a-zA-Z0-9_-]+)(\s|$)') {
@@ -600,6 +605,11 @@ $writeTools = @(
     "apply_patch",
     "notebook_edit"
 )
+
+$summaryBlockedTools = $writeTools + @("run_command", "invoke_subagent", "define_subagent", "run_workflow", "swarm")
+if ($activeMode -eq "summary" -and ($toolName -in $summaryBlockedTools)) {
+    Write-HookDeny '[SALT-OKUNUR KORUMA - /summary]: \u00d6zet modunda dosya yazma, terminal komutu veya alt ajan \u00e7al\u0131\u015ft\u0131r\u0131lamaz. Ara\u00e7 \u00e7a\u011f\u0131rmadan yaln\u0131zca sohbetteki mevcut \u00e7\u0131kt\u0131y\u0131 do\u011frudan \u00f6zetleyin.'
+}
 
 if ($toolName -in $writeTools) {
     if (Test-AllowedPlannerImplementationPlanWrite $payload $activeMode $toolName $toolArgs) {

@@ -387,6 +387,51 @@ try {
         ($resPlanner.Json -and $resPlanner.Json.decision -eq "allow" -and (-not $resPlanner.Json.overwrite.CommandLine) -and ($resPlanner.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
         "Stdout=$($resPlanner.Stdout)"
 
+    $resSummary = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "/summary son yaniti ozetle"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "npm view react version" }
+        }
+    }
+    Assert-Test "/summary aktif turunda CommandLine ASLA sarmalanmamali (think_readonly_guard uyumu & 15s notify)" `
+        ($resSummary.Json -and $resSummary.Json.decision -eq "allow" -and (-not $resSummary.Json.overwrite.CommandLine) -and ($resSummary.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
+        "Stdout=$($resSummary.Stdout)"
+
+    $resShortT = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "/t paketi analiz et"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "npm view react version" }
+        }
+    }
+    if ($resShortT.Json -and $resShortT.Json.overwrite -and $resShortT.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+        Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
+    }
+    Assert-Test "/t aktif turunda CommandLine ASLA sarmalanmamali ve 15s notify enjekte edilmeli (think_readonly_guard uyumu)" `
+        ($resShortT.Json -and $resShortT.Json.decision -eq "allow" -and (-not $resShortT.Json.overwrite.CommandLine) -and ($resShortT.Json.overwrite.NotificationTimeoutSeconds -eq 15)) `
+        "Stdout=$($resShortT.Stdout)"
+
+    $resSlashTest = Invoke-HookJson $coreWatchdog @{
+        conversationId        = $testThinkCid
+        artifactDirectoryPath = $plainArtifactDir
+        lastUserInput         = "/test paketi kontrol et"
+        toolCall              = @{
+            name = "run_command"
+            args = @{ CommandLine = "npm view react version" }
+        }
+    }
+    if ($resSlashTest.Json -and $resSlashTest.Json.overwrite -and $resSlashTest.Json.overwrite.CommandLine -match '-PayloadFile\s+"([^"]+)"') {
+        Remove-Item $matches[1] -Force -ErrorAction SilentlyContinue
+    }
+    Assert-Test "Negatif sinir testi: /test paketi kontrol et -> /t olarak algilanmamali (invoke_with_timeout.ps1 sarmalamasi + 60s notify)" `
+        ($resSlashTest.Json -and $resSlashTest.Json.decision -eq "allow" -and ($resSlashTest.Json.overwrite.CommandLine -match 'invoke_with_timeout\.ps1') -and ($resSlashTest.Json.overwrite.NotificationTimeoutSeconds -eq 60)) `
+        "Stdout=$($resSlashTest.Stdout)"
+
     # --------------------------------------------------------------------------
     # GRUP 4: Katman 3 - Gercek invoke_with_timeout.ps1, Nabiz Olcer & OS Giyotin Kaos Testleri
     # --------------------------------------------------------------------------

@@ -46,10 +46,14 @@ Write-Host "==========================================================" -Foregro
 # 1. Dosya Varlik Testleri
 $coreThink = Join-Path $coreSkills "think\SKILL.md"
 $coreThinkDeep = Join-Path $coreSkills "thinkdeep\SKILL.md"
+$coreT = Join-Path $coreSkills "t\SKILL.md"
 $corePlanner = Join-Path $coreSkills "planner\SKILL.md"
+$coreSummary = Join-Path $coreSkills "summary\SKILL.md"
 $globalThink = Join-Path $globalConfig "think\SKILL.md"
 $globalThinkDeep = Join-Path $globalConfig "thinkdeep\SKILL.md"
+$globalT = Join-Path $globalConfig "t\SKILL.md"
 $globalPlanner = Join-Path $globalConfig "planner\SKILL.md"
+$globalSummary = Join-Path $globalConfig "summary\SKILL.md"
 $coreGuard = Join-Path $coreScripts "think_readonly_guard.ps1"
 $globalGuard = Join-Path $globalScripts "think_readonly_guard.ps1"
 $coreHooks = Join-Path $ws "core\hooks.json"
@@ -63,6 +67,10 @@ Assert-Condition (Test-Path $globalThinkDeep) "5. Global thinkdeep/SKILL.md varl
 Assert-Condition (Test-Path $globalPlanner) "6. Global planner/SKILL.md varligi" "Dosya bulunamadi: $globalPlanner"
 Assert-Condition (Test-Path $coreGuard) "7. Core think_readonly_guard.ps1 varligi" "Dosya bulunamadi: $coreGuard"
 Assert-Condition (Test-Path $globalGuard) "8. Global think_readonly_guard.ps1 varligi" "Dosya bulunamadi: $globalGuard"
+Assert-Condition (Test-Path $coreT) "8b. Core t/SKILL.md varligi" "Dosya bulunamadi: $coreT"
+Assert-Condition (Test-Path $globalT) "8c. Global t/SKILL.md varligi" "Dosya bulunamadi: $globalT"
+Assert-Condition (Test-Path $coreSummary) "8d. Core summary/SKILL.md varligi" "Dosya bulunamadi: $coreSummary"
+Assert-Condition (Test-Path $globalSummary) "8e. Global summary/SKILL.md varligi" "Dosya bulunamadi: $globalSummary"
 
 # 2. Hızlı Düşünme (/think) Denetimi
 if (Test-Path $coreThink) {
@@ -106,6 +114,16 @@ if (Test-Path $coreThinkDeep) {
     Assert-Condition $hasInteractiveAsk "26. Kural: Kosullu zorunlu ask_question sikli soru penceresi ve Tek Tur kilit" "InteractiveAsk=$hasInteractiveAsk"
     $hasSmartRouting = ($content -match '/lite') -and ($content -match '/planner') -and ($content -match '1–2 dosyalık') -and ($content -match 'şüphe/risk|şüpheli')
     Assert-Condition $hasSmartRouting "26b. /thinkdeep akilli yonlendirme (1-2 dosyalik basit iste /lite, karmasik/suphelide /planner)" "SmartRouting=$hasSmartRouting"
+    Assert-Condition ($content -match '(?s)\A---.*?description:.*?/t(?![a-zA-Z0-9_-]).*?---') "26c. /thinkdeep frontmatter description icinde /t kisayolu yer almali" "thinkdeep/SKILL.md description alaninda /t eksik"
+}
+
+# 3b. /t Ince Yonlendirici (Thin Alias) Denetimi
+if (Test-Path $coreT) {
+    $tContent = Get-Content -Raw -Encoding UTF8 $coreT
+    Assert-Condition ($tContent -match '(?s)\A---.*?name:\s*t[ \t]*\r?\n.*?---') "26d. /t frontmatter name: t" "t/SKILL.md frontmatter'da name: t yok"
+    $tHasThinkDeepRef = ($tContent -match 'thinkdeep[\\/]SKILL\.md') -and ($tContent -match '/t(?![a-zA-Z0-9_-])')
+    $tNoProtocolDump = ($tContent -notmatch '19 Elemanlı Kadro|BAŞ MİMAR')
+    Assert-Condition ($tHasThinkDeepRef -and $tNoProtocolDump) "26e. /t tek-kaynak ince yonlendirici olmali (thinkdeep/SKILL.md referansi var, kopya protokol yok)" "ThinkDeepRef=$tHasThinkDeepRef | NoDup=$tNoProtocolDump"
 }
 
 # 4. Vigiles Planner (/planner) Icerik ve Devir Koprusu Denetimi
@@ -128,6 +146,18 @@ if (Test-Path $corePlanner) {
     Assert-Condition ($hasDualPlan -and $hasCondRiskAndAsk -and $archHasImplPlan) "34b. /planner ikili plan (implementation_plan.md + RequestFeedback:false), kosullu risk/ask_question ve lead-architect baglantisi" "DualPlan=$hasDualPlan | CondRiskAsk=$hasCondRiskAndAsk | ArchImplPlan=$archHasImplPlan"
 }
 
+# 4b. Vigiles Summary (/summary) Icerik, Kapsam ve Anayasa Denetimi
+if (Test-Path $coreSummary) {
+    $sContent = Get-Content -Raw -Encoding UTF8 $coreSummary
+    $sFrontmatterOk = ($sContent -match '(?s)\A---.*?name:\s*summary[ \t]*\r?\n.*?---') -and ($sContent -match '(?s)\A---.*?description:.*?/summary.*?---')
+    $sZeroToolOk = ($sContent -match 'Sıfır Araç Çağrısı') -and ($sContent -match 'think-readonly-guard') -and ($sContent -match 'hiçbir araç çağırma')
+    $sFormatAndLangOk = ($sContent -match '20–25 satır') -and ($sContent -match 'Esnek Kısa') -and ($sContent -match 'Sade Günlük Türkçe|Sıfır Jargon')
+    $sScopeAndEmptyOk = ($sContent -match 'bir önceki son asistan yanıtını') -and ($sContent -match 'sadece riskler') -and ($sContent -match 'tüm sohbet') -and ($sContent -match 'önceki bir asistan yanıtı yokken')
+    $sCompactAndThinkOk = ($sContent -match '/compact') -and ($sContent -match '/think')
+    $sNoExtraAliasDir = (-not (Test-Path (Join-Path $coreSkills "s\SKILL.md")))
+    Assert-Condition ($sFrontmatterOk -and $sZeroToolOk -and $sFormatAndLangOk -and $sScopeAndEmptyOk -and $sCompactAndThinkOk -and $sNoExtraAliasDir) "34c. /summary frontmatter, sifir arac, 20-25 satir esnek-kisa, sade Turkce, kapsam ve /compact-/think uyumu (ek takma ad klasoru yok)" "Fm=$sFrontmatterOk | ZeroTool=$sZeroToolOk | Fmt=$sFormatAndLangOk | Scope=$sScopeAndEmptyOk | Compact=$sCompactAndThinkOk | NoAlias=$sNoExtraAliasDir"
+}
+
 # 5. Hooks ve Dosya Senkronizasyonu
 if ((Test-Path $coreHooks) -and (Test-Path $globalHooks)) {
     $coreHooksRaw = Get-Content -Raw -Encoding UTF8 $coreHooks
@@ -145,6 +175,30 @@ if ((Test-Path $coreThink) -and (Test-Path $globalThink) -and
                  ((Get-FileHash $coreGuard).Hash -eq (Get-FileHash $globalGuard).Hash)
     Assert-Condition $hashMatch "36. Core ve Global think/thinkdeep/planner/guard dosya eslesmesi" "core ve global dosyalar farkli (install.ps1 calistirilmali)"
 }
+
+$tHashMatch = (Test-Path $coreT) -and (Test-Path $globalT) -and
+              ((Get-FileHash $coreT -Algorithm SHA256).Hash -eq (Get-FileHash $globalT -Algorithm SHA256).Hash)
+Assert-Condition $tHashMatch "36b. Core ve Global t/SKILL.md SHA-256 hash eslesmesi" "t/SKILL.md eksik veya core/global SHA-256 eslesmiyor (install.ps1 calistirilmali)"
+
+$sHashMatch = (Test-Path $coreSummary) -and (Test-Path $globalSummary) -and
+              ((Get-FileHash $coreSummary -Algorithm SHA256).Hash -eq (Get-FileHash $globalSummary -Algorithm SHA256).Hash)
+Assert-Condition $sHashMatch "36c. Core ve Global summary/SKILL.md SHA-256 hash eslesmesi" "summary/SKILL.md eksik veya core/global SHA-256 eslesmiyor (install.ps1 calistirilmali)"
+
+$bomTargets = @(
+    $coreGuard,
+    (Join-Path $coreScripts "vigiles_session_hook.ps1"),
+    (Join-Path $coreScripts "command_watchdog.ps1"),
+    $PSCommandPath
+)
+$bomFails = @()
+foreach ($bt in $bomTargets) {
+    if (-not (Test-Path $bt)) { $bomFails += "missing:$bt"; continue }
+    $bytes = [System.IO.File]::ReadAllBytes($bt)
+    if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+        $bomFails += "no-bom:$bt"
+    }
+}
+Assert-Condition ($bomFails.Count -eq 0) "36d. Degistirilen kanca ve test betiklerinin UTF-8 BOM (EF BB BF) dogrulamasi" ($bomFails -join "; ")
 
 # 6. Fonksiyonel Salt-Okunur Kanca Testi (Tek Tur /thinkdeep & /planner vs Kalici /think, izole temp config ile)
 $tempCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("vigiles_consilium_guard_" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8))
@@ -387,6 +441,283 @@ try {
         }
     }
     Assert-Condition ($negFails.Count -eq 0) "43. implementation_plan.md istisnasi disindaki tum yollar, traversal, surucu-goreli, coklu-arg ve /think-/thinkdeep modlari reddedilmeli (19/19 deny)" ("Kaciranlar: " + ($negFails -join "; "))
+
+    # 44. /t PreInvocation {} donmeli ve kalici .mode dosyasi olusturmamali (tek turluk kilit)
+    $tCid = "test-t-guard-001"
+    $tModeFile = Join-Path $tempCfg "state\think_readonly\$tCid.mode"
+    $tTempArtDir = Join-Path $tempCfg "artifacts\$tCid"
+    New-Item -ItemType Directory -Path $tTempArtDir -Force | Out-Null
+    $tImplPlanPath = Join-Path $tTempArtDir "implementation_plan.md"
+
+    $preTOut = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/t mimariyi analiz et"
+    }
+    Assert-Condition ($preTOut -eq "{}" -and (-not (Test-Path $tModeFile))) "44. /t PreInvocation {} donmeli ve kalici .mode dosyasi olusturmamali" "PreT=$preTOut | ModeExists=$(Test-Path $tModeFile)"
+
+    # 45. /t aktif turunda write_file, implementation_plan.md & self deny; research & git status allow; sonraki duz mesajda otomatik allow
+    $tWriteDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        artifactDirectoryPath = $tTempArtDir
+        lastUserInput = "/t mimariyi analiz et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "plan" } }
+    }
+    $tImplPlanDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        artifactDirectoryPath = $tTempArtDir
+        lastUserInput = "/t mimariyi analiz et"
+        toolCall = @{ name = "write_file"; args = @{ Path = $tImplPlanPath; Content = "# Plan" } }
+    }
+    $tSubSelfDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "/t mimariyi analiz et"
+        toolCall = @{ name = "invoke_subagent"; args = @{ TypeName = "self"; Prompt = "kod yaz" } }
+    }
+    $tSubResearchAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "/t mimariyi analiz et"
+        toolCall = @{ name = "invoke_subagent"; args = @{ TypeName = "research"; Prompt = "oku" } }
+    }
+    $tCmdAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "/t mimariyi analiz et"
+        toolCall = @{ name = "run_command"; args = @{ CommandLine = "git status" } }
+    }
+    $tNextPlainAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    Assert-Condition (($tWriteDeny -match '"decision"\s*:\s*"deny"') -and ($tImplPlanDeny -match '"decision"\s*:\s*"deny"') -and ($tSubSelfDeny -match '"decision"\s*:\s*"deny"') -and ($tSubResearchAllow -match '"decision"\s*:\s*"allow"') -and ($tCmdAllow -match '"decision"\s*:\s*"allow"') -and ($tNextPlainAllow -match '"decision"\s*:\s*"allow"') -and (-not (Test-Path $tModeFile))) "45. /t aktif turunda write_file/implementation_plan.md/self deny, research/git status allow ve sonraki duz mesajda otomatik allow olmali" "Write=$tWriteDeny | ImplPlan=$tImplPlanDeny | Self=$tSubSelfDeny | Research=$tSubResearchAllow | Cmd=$tCmdAllow | Next=$tNextPlainAllow"
+
+    # 46. Gecisler: /think -> /t (.mode temizlenip tek tura donmeli), /think -> /p ve /think -> /l (.mode temizlenip write_file allow)
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/think kafam karisti"
+    }
+    $thinkSetForT = (Test-Path $tModeFile) -and ((Get-Content -Raw -Encoding UTF8 $tModeFile).Trim() -eq "think")
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/t simdi incele"
+    }
+    $tClearedMode = -not (Test-Path $tModeFile)
+    $tTurnStillDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "/t simdi incele"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "x" } }
+    }
+    $tAfterPlainAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/think tekrar dusun"
+    }
+    $thinkSetForP = (Test-Path $tModeFile) -and ((Get-Content -Raw -Encoding UTF8 $tModeFile).Trim() -eq "think")
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/p plani uygula"
+    }
+    $pClearedMode = -not (Test-Path $tModeFile)
+    $pAfterSwitchAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "/p plani uygula"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/think son kontrol"
+    }
+    $thinkSetForL = (Test-Path $tModeFile) -and ((Get-Content -Raw -Encoding UTF8 $tModeFile).Trim() -eq "think")
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $tCid
+        lastUserInput = "/l hatayi duzelt"
+    }
+    $lClearedMode = -not (Test-Path $tModeFile)
+    $lAfterSwitchAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $tCid
+        lastUserInput = "/l hatayi duzelt"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+    }
+    Assert-Condition ($thinkSetForT -and $tClearedMode -and ($tTurnStillDeny -match '"decision"\s*:\s*"deny"') -and ($tAfterPlainAllow -match '"decision"\s*:\s*"allow"') -and $thinkSetForP -and $pClearedMode -and ($pAfterSwitchAllow -match '"decision"\s*:\s*"allow"') -and $thinkSetForL -and $lClearedMode -and ($lAfterSwitchAllow -match '"decision"\s*:\s*"allow"')) "46. /think -> /t gecisinde .mode temizlenip tek tura donmeli; /think -> /p ve /think -> /l .mode temizleyip write_file allow vermeli" "T=($thinkSetForT,$tClearedMode,$tTurnStillDeny,$tAfterPlainAllow) | P=($thinkSetForP,$pClearedMode,$pAfterSwitchAllow) | L=($thinkSetForL,$lClearedMode,$lAfterSwitchAllow)"
+
+    # 47. Negatif sinir testleri: /test ve /teamwork komutlari /t kilidini tetiklememeli (write_file hemen allow)
+    $boundaryInputs = @("/test", "/test birim testlerini calistir", "/teamwork", "/teamwork gorev dagit")
+    $boundaryFails = @()
+    foreach ($bi in $boundaryInputs) {
+        $bPre = Invoke-GuardWithStdin $coreGuard @{
+            hookEventName = "PreInvocation"
+            invocationNum = 1
+            conversationId = $tCid
+            lastUserInput = $bi
+        }
+        $bWrite = Invoke-GuardWithStdin $coreGuard @{
+            hookEventName = "PreToolUse"
+            conversationId = $tCid
+            lastUserInput = $bi
+            toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\test.md"; Content = "ok" } }
+        }
+        if (($bPre -ne "{}") -or ($bWrite -notmatch '"decision"\s*:\s*"allow"') -or (Test-Path $tModeFile)) {
+            $boundaryFails += "$bi=>(Pre:$bPre, Write:$bWrite, Mode:$(Test-Path $tModeFile))"
+        }
+    }
+    Assert-Condition ($boundaryFails.Count -eq 0) "47. Negatif sinir testi: /test ve /teamwork /t kilidini tetiklememeli ve write_file aninda allow vermeli" ($boundaryFails -join "; ")
+
+    # 48. /summary PreInvocation {} donmeli ve kalici .mode dosyasi olusturmamali (tek turluk kilit)
+    $sCid = "test-summary-guard-001"
+    $sModeFile = Join-Path $tempCfg "state\think_readonly\$sCid.mode"
+    $sTempArtDir = Join-Path $tempCfg "artifacts\$sCid"
+    New-Item -ItemType Directory -Path $sTempArtDir -Force | Out-Null
+    $sImplPlanPath = Join-Path $sTempArtDir "implementation_plan.md"
+
+    $preSummaryOut = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $sCid
+        lastUserInput = "/summary"
+    }
+    Assert-Condition ($preSummaryOut -eq "{}" -and (-not (Test-Path $sModeFile))) "48. /summary PreInvocation {} donmeli ve kalici .mode dosyasi olusturmamali" "PreSummary=$preSummaryOut | ModeExists=$(Test-Path $sModeFile)"
+
+    # 49. /summary aktif turunda yazma araclari (implementation_plan.md dahil), run_command ve tum alt ajanlar deny olmalı; sonraki duz mesaj allow
+    $sBlockedCases = @(
+        @{ Name = "write_file"; Tool = "write_file"; Args = @{ Path = "C:\temp\summary_out.md"; Content = "x" } },
+        @{ Name = "edit_file"; Tool = "edit_file"; Args = @{ Path = "C:\temp\summary_out.md"; Target = "a"; Replacement = "b" } },
+        @{ Name = "implementation_plan.md"; Tool = "write_file"; Args = @{ Path = $sImplPlanPath; Content = "# Plan" } },
+        @{ Name = "run_command git status"; Tool = "run_command"; Args = @{ CommandLine = "git status" } },
+        @{ Name = "invoke_subagent research"; Tool = "invoke_subagent"; Args = @{ TypeName = "research"; Prompt = "oku" } },
+        @{ Name = "invoke_subagent browser"; Tool = "invoke_subagent"; Args = @{ TypeName = "browser"; Prompt = "ac" } },
+        @{ Name = "invoke_subagent self"; Tool = "invoke_subagent"; Args = @{ TypeName = "self"; Prompt = "yaz" } },
+        @{ Name = "define_subagent"; Tool = "define_subagent"; Args = @{ Name = "s1"; Description = "d"; SystemPrompt = "p" } },
+        @{ Name = "run_workflow"; Tool = "run_workflow"; Args = @{ Script = "print(1)"; Description = "wf" } },
+        @{ Name = "swarm"; Tool = "swarm"; Args = @{ action = "status" } }
+    )
+    $sBlockedFails = @()
+    foreach ($sc in $sBlockedCases) {
+        $sRes = Invoke-GuardWithStdin $coreGuard @{
+            hookEventName = "PreToolUse"
+            conversationId = $sCid
+            artifactDirectoryPath = $sTempArtDir
+            lastUserInput = "/summary sadece riskleri cikar"
+            toolCall = @{ name = $sc.Tool; args = $sc.Args }
+        }
+        if ($sRes -notmatch '"decision"\s*:\s*"deny"') {
+            $sBlockedFails += "$($sc.Name) ($sRes)"
+        }
+    }
+    $sNextPlainAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        artifactDirectoryPath = $sTempArtDir
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\summary_out.md"; Content = "ok" } }
+    }
+    Assert-Condition (($sBlockedFails.Count -eq 0) -and ($sNextPlainAllow -match '"decision"\s*:\s*"allow"') -and (-not (Test-Path $sModeFile))) "49. /summary turunda tum yazma/komut/alt-ajan araclari (10/10) deny olmali, sonraki duz mesaj allow olmali" ("Kaciranlar: " + ($sBlockedFails -join "; ") + " | Next=$sNextPlainAllow")
+
+    # 50. /think kalici kilidi aktifken /summary turu siki deny vermeli, /think kilidini korumali; eski thinkdeep kalintisini temizlemeli
+    $null = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $sCid
+        lastUserInput = "/think kafam karisti"
+    }
+    $sThinkSet = (Test-Path $sModeFile) -and ((Get-Content -Raw -Encoding UTF8 $sModeFile).Trim() -eq "think")
+    $sDuringThinkPre = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreInvocation"
+        invocationNum = 1
+        conversationId = $sCid
+        lastUserInput = "/summary"
+    }
+    $sDuringThinkGitDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "/summary"
+        toolCall = @{ name = "run_command"; args = @{ CommandLine = "git status" } }
+    }
+    $sDuringThinkResearchDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "/summary"
+        toolCall = @{ name = "invoke_subagent"; args = @{ TypeName = "research"; Prompt = "oku" } }
+    }
+    $sThinkPreserved = (Test-Path $sModeFile) -and ((Get-Content -Raw -Encoding UTF8 $sModeFile).Trim() -eq "think")
+    $sAfterThinkPlainDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\summary_out.md"; Content = "x" } }
+    }
+
+    # Eski thinkdeep kalintisi temizleme testi
+    [System.IO.File]::WriteAllText($sModeFile, "thinkdeep", [System.Text.Encoding]::UTF8)
+    $sLegacyDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "/summary"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\summary_out.md"; Content = "x" } }
+    }
+    $sLegacyCleaned = -not (Test-Path $sModeFile)
+    $sAfterLegacyPlainAllow = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "devam et"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\summary_out.md"; Content = "ok" } }
+    }
+    Assert-Condition ($sThinkSet -and ($sDuringThinkPre -eq "{}") -and ($sDuringThinkGitDeny -match '"decision"\s*:\s*"deny"') -and ($sDuringThinkResearchDeny -match '"decision"\s*:\s*"deny"') -and $sThinkPreserved -and ($sAfterThinkPlainDeny -match '"decision"\s*:\s*"deny"') -and ($sLegacyDeny -match '"decision"\s*:\s*"deny"') -and $sLegacyCleaned -and ($sAfterLegacyPlainAllow -match '"decision"\s*:\s*"allow"')) "50. /think kalici kilidi /summary boyunca korunmali (siki deny), eski thinkdeep .mode kalintisi ise temizlenmeli" "ThinkSet=$sThinkSet | Preserved=$sThinkPreserved | AfterPlain=$sAfterThinkPlainDeny | LegacyCleaned=$sLegacyCleaned | AfterLegacy=$sAfterLegacyPlainAllow"
+
+    # 51. Negatif & Kaos sinir testleri: /summary_extra ve /summarize allow; cok satirli /summary + /pro veya bosluklu giris deny
+    $sBoundaryAllowFails = @()
+    foreach ($sb in @("/summary_extra", "/summarize son yanit")) {
+        $sbOut = Invoke-GuardWithStdin $coreGuard @{
+            hookEventName = "PreToolUse"
+            conversationId = $sCid
+            lastUserInput = $sb
+            toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\summary_out.md"; Content = "ok" } }
+        }
+        if ($sbOut -notmatch '"decision"\s*:\s*"allow"') {
+            $sBoundaryAllowFails += "$sb=>$sbOut"
+        }
+    }
+    $sMultiLineWriteDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "  /summary`n/pro"
+        toolCall = @{ name = "write_file"; args = @{ Path = "C:\temp\summary_out.md"; Content = "x" } }
+    }
+    $sMultiLineCmdDeny = Invoke-GuardWithStdin $coreGuard @{
+        hookEventName = "PreToolUse"
+        conversationId = $sCid
+        lastUserInput = "  /summary   sadece riskler"
+        toolCall = @{ name = "run_command"; args = @{ CommandLine = "git status" } }
+    }
+    Assert-Condition (($sBoundaryAllowFails.Count -eq 0) -and ($sMultiLineWriteDeny -match '"decision"\s*:\s*"deny"') -and ($sMultiLineCmdDeny -match '"decision"\s*:\s*"deny"')) "51. Negatif sinir ve kaos: /summary_extra & /summarize allow, cok satirli/bosluklu /summary ise siki deny vermeli" ("AllowFails=$($sBoundaryAllowFails -join '; ') | MultiWrite=$sMultiLineWriteDeny | MultiCmd=$sMultiLineCmdDeny")
 } finally {
     $env:VIGILES_CONFIG_DIR = $prevVigilesCfg
     Remove-Item -Path $tempCfg -Recurse -Force -ErrorAction SilentlyContinue

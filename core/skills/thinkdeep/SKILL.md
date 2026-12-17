@@ -3,7 +3,7 @@ name: thinkdeep
 description: >-
   Activates the Vigiles ThinkDeep Protocol for deep research, Socratic inquiry,
   trade-off analysis, critical risk auditing, and system sensemaking with Zero Code Mutation
-  and NO implementation planning. Triggered explicitly ONLY when the user types /thinkdeep.
+  and NO implementation planning. Triggered explicitly ONLY when the user types /thinkdeep or /t.
   (For step-by-step implementation plans and /lite or /pro hand-offs, use /planner; for quick brainstorming, use /think.)
 ---
 
@@ -124,6 +124,7 @@ Kullanıcı `/thinkdeep` ile geldiğinde şu 3 senaryodan hangisinin geçerli ol
 | **Think (Hızlı Düşünce)** | `/think` | Kısa, sade soru-cevap, fikir netleştirme (0 jargon) | ❌ **ASLA (Kalıcı Salt-Okunur Kanca)** | 0 / `research` |
 | **ThinkDeep (Derin Meclis)** | `/thinkdeep` | Derin araştırma, artı/eksi kıyası, kritik risk ve sistem röntgeni (**plansız & şablonsuz**) | ❌ **ASLA (Tek Tur Salt-Okunur Kanca)** | Salt-Okunur (`research` / `browser`) |
 | **Planner (Planlayıcı)** | `/planner` | Değişecek dosyalar, fazlandırılmış uygulama planı ve tek `/lite` veya `/pro` önerisi | ❌ **ASLA (Tek Tur Salt-Okunur Kanca)** | Salt-Okunur (`research` / `browser`) |
+| **Summary (Özetleyici)** | `/summary` | Önceki çıktıyı (veya belirtilen kapsamı) en fazla 20–25 satırda sade Türkçeyle özetler | ❌ **ASLA (Tek Tur Salt-Okunur & Sıfır-Araç)** | 0 |
 | **Vigiles Pro (Ağır İnşaat)** | `/pro` | Sıfırdan Modül, Büyük Özellik, Düzenleme, TDD, Kaos, Yargıç (**19 Elemanlı Kadro**) | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
 | **Vigiles Light (Cerrahi)** | `/lite` | Hızlı Bugfix, Küçük UI/CSS Rötuşu, Sanity Test | ✅ Evet (Nokta Atışı <30s) | 0 |
 | **Push (Dağıtım)** | `/pushprep`, `/pushremove`, `/pushadd`, `/push` | İki aşamalı önizlemeli & seçici Git dağıtımı | ❌ Yalnızca Git Pipeline | 0 |
