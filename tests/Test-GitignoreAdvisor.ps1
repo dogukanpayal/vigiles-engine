@@ -1,5 +1,5 @@
 ﻿# Test-GitignoreAdvisor.ps1
-# Vigiles Engine - TDD & Chaos Test Suite for gitignore_advisor.ps1 & /pushprep Integration
+# Vigiles Engine - TDD & Chaos Test Suite for gitignore_advisor.ps1
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding           = [System.Text.Encoding]::UTF8
@@ -7,7 +7,6 @@ $ErrorActionPreference    = "Continue"
 
 $repoRoot       = Split-Path -Parent $PSScriptRoot
 $advisorPath    = Join-Path $repoRoot "core\scripts\gitignore_advisor.ps1"
-$pushMgrPath    = Join-Path $repoRoot "core\scripts\git_push_manager.ps1"
 $sentinelPath   = Join-Path $repoRoot "core\scripts\sentinel_guard.ps1"
 $profilesPath   = Join-Path $repoRoot "core\templates\gitignore_profiles.json"
 $skillPath      = Join-Path $repoRoot "core\skills\gitignore\SKILL.md"
@@ -183,7 +182,7 @@ function Write-Utf8NoBomFile([string]$path, [string]$content) {
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "VIGILES TDD & CHAOS: GITIGNORE ADVISOR + PUSHPREP TESTLERI" -ForegroundColor Cyan
+Write-Host "VIGILES TDD & CHAOS: GITIGNORE ADVISOR TESTLERI" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $origConfigDir = $env:VIGILES_CONFIG_DIR
@@ -210,7 +209,6 @@ try {
     Write-Host "`n[Grup 1: UTF-8 BOM, gitignore_profiles.json & SKILL.md]" -ForegroundColor Yellow
 
     Assert-Test "gitignore_advisor.ps1 UTF-8 BOM (EF BB BF) olmali" (Test-HasUtf8Bom $advisorPath)
-    Assert-Test "git_push_manager.ps1 UTF-8 BOM (EF BB BF) olmali" (Test-HasUtf8Bom $pushMgrPath)
     Assert-Test "sentinel_guard.ps1 UTF-8 BOM (EF BB BF) olmali" (Test-HasUtf8Bom $sentinelPath)
     Assert-Test "Test-GitignoreAdvisor.ps1 UTF-8 BOM (EF BB BF) olmali" (Test-HasUtf8Bom $PSCommandPath)
 
@@ -315,7 +313,7 @@ try {
     $nonGitGi = Join-Path $diskDir ".gitignore"
     $nonGitGiText = if (Test-Path -LiteralPath $nonGitGi) { [System.IO.File]::ReadAllText($nonGitGi, [System.Text.Encoding]::UTF8) } else { "" }
     Assert-Test "Git olmayan yerel klasorde Scan + Apply hatasiz .gitignore olusturmali" `
-        ($scanDisk.Data.IsGitRepo -eq $false -and $applyNonGit.ExitCode -eq 0 -and $applyNonGit.Data.IsGitRepo -eq $false -and $applyNonGit.Data.LedgerRegistered -eq $false -and ($nonGitGiText -match 'node_modules/') -and ($nonGitGiText -match '!\.env\.example')) `
+        ($scanDisk.Data.IsGitRepo -eq $false -and $applyNonGit.ExitCode -eq 0 -and $applyNonGit.Data.IsGitRepo -eq $false -and ($nonGitGiText -match 'node_modules/') -and ($nonGitGiText -match '!\.env\.example')) `
         "Added=$($applyNonGit.Data.AddedCount)"
 
     # ------------------------------------------------------------------
@@ -406,90 +404,29 @@ try {
         "Untracked=$($appEnvUntrack.Data.UntrackedFiles -join ',')"
 
     # ------------------------------------------------------------------
-    # GRUP 6: file_ledger.json Kaydi (VIGILES_CONVERSATION_ID ile)
+    # GRUP 6: Sıfır Zimmet & Temiz Git Durumu (file_ledger.json Olmamali)
     # ------------------------------------------------------------------
-    Write-Host "`n[Grup 6: file_ledger.json Zimmet Kaydi]" -ForegroundColor Yellow
+    Write-Host "`n[Grup 6: Sifir Zimmet / file_ledger.json Olusturmama Kontrolu]" -ForegroundColor Yellow
 
-    $ledgerPair = New-IsolatedGitRepo -Prefix "vig_gi_ledger"
+    $ledgerPair = New-IsolatedGitRepo -Prefix "vig_gi_noledger"
     $ledgerRepo = $ledgerPair.Repo
     Write-Utf8NoBomFile (Join-Path $ledgerRepo "init.txt") "init"
     & git -C $ledgerRepo add init.txt 2>&1 | Out-Null
     & git -C $ledgerRepo commit -m "init" 2>&1 | Out-Null
 
-    $cidTest = "conv-gitignore-ledger-77"
+    $cidTest = "conv-gitignore-noledger-77"
     $ledgerEnv = @{
-        VIGILES_CONFIG_DIR        = $isoConfigDir
-        VIGILES_CONVERSATION_ID   = $cidTest
-        VIGILES_CONVERSATION_TITLE = "Gitignore Ledger Chat"
-        VIGILES_SKIP_DB           = "1"
+        VIGILES_CONFIG_DIR         = $isoConfigDir
+        VIGILES_CONVERSATION_ID    = $cidTest
+        VIGILES_CONVERSATION_TITLE = "Gitignore Clean Chat"
+        VIGILES_SKIP_DB            = "1"
     }
     $appLed = Invoke-AdvisorJson -AdvisorArgs @("-Action", "Apply", "-RepoPath", $ledgerRepo, "-Targets", "*.log", "-ProfilesPath", $isoProfilesPath) -EnvOverrides $ledgerEnv
     $ledgerFile = Join-Path $ledgerRepo ".git\vigiles\file_ledger.json"
-    $ledgerObj = if (Test-Path -LiteralPath $ledgerFile) { [System.IO.File]::ReadAllText($ledgerFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } else { $null }
-    $edEntry = if ($ledgerObj -and $ledgerObj.files.PSObject.Properties[".gitignore"]) { $ledgerObj.files.".gitignore".editors.PSObject.Properties[$cidTest].Value } else { $null }
 
-    Assert-Test "VIGILES_CONVERSATION_ID varken Apply .gitignore degisikligini file_ledger.json'a kaydetmeli" `
-        ($appLed.ExitCode -eq 0 -and $appLed.Data.LedgerRegistered -eq $true -and $null -ne $edEntry -and $edEntry.tool -eq "gitignore_advisor") `
-        "LedgerReg=$($appLed.Data.LedgerRegistered) Tool=$($edEntry.tool)"
-
-    # ------------------------------------------------------------------
-    # GRUP 7: /pushprep Entegrasyonu (git_push_manager.ps1)
-    # ------------------------------------------------------------------
-    Write-Host "`n[Grup 7: /pushprep Entegrasyonu (Temiz Repo, Uyarili Repo & -Json)]" -ForegroundColor Yellow
-
-    $ppPair = New-IsolatedGitRepo -Prefix "vig_gi_pp" -WithBareRemote
-    $ppRepo = $ppPair.Repo
-    Write-Utf8NoBomFile (Join-Path $ppRepo "README.md") "# clean repo`n"
-    Write-Utf8NoBomFile (Join-Path $ppRepo "package.json") '{"name":"clean-app"}'
-    & git -C $ppRepo add -A 2>&1 | Out-Null
-    & git -C $ppRepo commit -m "chore: initial" 2>&1 | Out-Null
-    & git -C $ppRepo push -u origin main 2>&1 | Out-Null
-
-    # 7a: Temiz repoda sadece kaynak dosya degisikligi -> gitignore uyarisi cikmamali
-    Write-Utf8NoBomFile (Join-Path $ppRepo "src\index.js") "export const ok = true;`n"
-    $prepClean = Invoke-PsScript -ScriptFile $pushMgrPath -ScriptArgs @("-Action", "Prep", "-SkipTranscriptScan") -WorkingDir $ppRepo -EnvOverrides $baseEnv
-    Assert-Test "Temiz repoda /pushprep ekstra GITIGNORE ONERISI basmamali" `
-        ($prepClean.ExitCode -eq 0 -and ($prepClean.Combined -notmatch 'GITIGNORE ONERISI')) `
-        "Exit=$($prepClean.ExitCode)"
-
-    # 7b: Diskte unutulmus node_modules/ ve app.log -> [!] GITIGNORE ONERISI basmali ve .gitignore'a dokunmamali
-    Write-Utf8NoBomFile (Join-Path $ppRepo "node_modules\dep\a.js") "1"
-    Write-Utf8NoBomFile (Join-Path $ppRepo "app.log") "debug line"
-    $giPathPP = Join-Path $ppRepo ".gitignore"
-    $giBeforePP = Test-Path -LiteralPath $giPathPP
-
-    $prepDirty = Invoke-PsScript -ScriptFile $pushMgrPath -ScriptArgs @("-Action", "Prep", "-SkipTranscriptScan") -WorkingDir $ppRepo -EnvOverrides $baseEnv
-    $giAfterPP = Test-Path -LiteralPath $giPathPP
-    Assert-Test "Uyarili repoda /pushprep [!] GITIGNORE ONERISI gostermeli ama .gitignore'a yazmamali" `
-        ($prepDirty.ExitCode -eq 0 -and ($prepDirty.Combined -match '\[!\] GITIGNORE ONERISI') -and ($prepDirty.Combined -match 'node_modules/') -and ($prepDirty.Combined -match '\*\.log') -and (-not $giBeforePP) -and (-not $giAfterPP)) `
-        "Exit=$($prepDirty.ExitCode) GiAfter=$giAfterPP"
-
-    # 7b-2: -Action Reset insan ciktisi da uyari kutusunu gostermeli
-    $resetDirty = Invoke-PsScript -ScriptFile $pushMgrPath -ScriptArgs @("-Action", "Reset", "-SkipTranscriptScan") -WorkingDir $ppRepo -EnvOverrides $baseEnv
-    Assert-Test "Uyarili repoda /pushprep --reset (-Action Reset) de [!] GITIGNORE ONERISI gostermeli" `
-        ($resetDirty.ExitCode -eq 0 -and ($resetDirty.Combined -match '\[!\] GITIGNORE ONERISI') -and -not (Test-Path -LiteralPath $giPathPP)) `
-        "Exit=$($resetDirty.ExitCode)"
-
-    # 7c: -SkipGitignoreCheck uyariyi bastirmali
-    $prepSkip = Invoke-PsScript -ScriptFile $pushMgrPath -ScriptArgs @("-Action", "Prep", "-SkipTranscriptScan", "-SkipGitignoreCheck") -WorkingDir $ppRepo -EnvOverrides $baseEnv
-    Assert-Test "-SkipGitignoreCheck parametresi gitignore uyari kutusunu gizlemeli" `
-        ($prepSkip.ExitCode -eq 0 -and ($prepSkip.Combined -notmatch 'GITIGNORE ONERISI')) `
-        "Exit=$($prepSkip.ExitCode)"
-
-    # 7d: -Action Prep -Json gecerli ve semaya sadik JSON donmeli
-    $prepJsonRes = Invoke-PsScript -ScriptFile $pushMgrPath -ScriptArgs @("-Action", "Prep", "-SkipTranscriptScan", "-Json") -WorkingDir $ppRepo -EnvOverrides $baseEnv
-    $prepJsonObj = $null
-    try { $prepJsonObj = ($prepJsonRes.StdOut.Trim().Trim([char]65279) | ConvertFrom-Json) } catch {}
-    Assert-Test "/pushprep -Json ciktisi banner/uyari kirliligi olmadan gecerli JSON kalmali" `
-        ($prepJsonRes.ExitCode -eq 0 -and $null -ne $prepJsonObj -and $null -ne $prepJsonObj.items -and ($prepJsonObj.branch -eq "main")) `
-        "Exit=$($prepJsonRes.ExitCode) Items=$($prepJsonObj.items.Count)"
-
-    # 7e: /pushremove -Ignore delegasyonu Add-GitignoreEntries uzerinden .gitignore'a yazmali
-    $remIgnore = Invoke-PsScript -ScriptFile $pushMgrPath -ScriptArgs @("-Action", "Remove", "-Targets", "app.log", "-Ignore", "-SkipTranscriptScan") -WorkingDir $ppRepo -EnvOverrides $baseEnv
-    $giContentPP = if (Test-Path -LiteralPath $giPathPP) { [System.IO.File]::ReadAllText($giPathPP, [System.Text.Encoding]::UTF8) } else { "" }
-    Assert-Test "/pushremove -Ignore delegasyonu Add-GitignoreEntries ile .gitignore'a eklemeli" `
-        ($remIgnore.ExitCode -eq 0 -and ($giContentPP -match 'app\.log')) `
-        "Exit=$($remIgnore.ExitCode)"
+    Assert-Test "Apply sonrasi .gitignore guncellenmeli ve kaldirilmis file_ledger.json olusturulmamali" `
+        ($appLed.ExitCode -eq 0 -and $appLed.Data.AddedCount -eq 1 -and (-not (Test-Path -LiteralPath $ledgerFile))) `
+        "Added=$($appLed.Data.AddedCount) LedgerExists=$(Test-Path -LiteralPath $ledgerFile)"
 
     # ------------------------------------------------------------------
     # GRUP 8: Kaos & Sinir Testleri + sentinel_guard.ps1 Izolasyon

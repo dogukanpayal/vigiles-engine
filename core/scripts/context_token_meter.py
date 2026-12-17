@@ -7,8 +7,8 @@ import sys
 import time
 
 TAIL_WINDOWS = (65536, 262144, 1048576, 4194304)
-MAX_FLUSH_ATTEMPTS = 3
-FLUSH_RETRY_DELAY_SEC = 0.025
+MAX_FLUSH_ATTEMPTS = 9
+FLUSH_RETRY_DELAY_SEC = 0.050
 
 
 def emit_empty():
@@ -42,7 +42,8 @@ def resolve_transcript_path(payload):
     direct = payload.get("transcriptPath")
     if isinstance(direct, str) and direct.strip():
         candidate = direct.strip()
-        return candidate if os.path.isfile(candidate) else ""
+        if os.path.isfile(candidate):
+            return candidate
 
     artifact_dir = payload.get("artifactDirectoryPath")
     if not isinstance(artifact_dir, str) or not artifact_dir.strip():
@@ -56,10 +57,44 @@ def resolve_transcript_path(payload):
                 cid.strip(),
             )
     if isinstance(artifact_dir, str) and artifact_dir.strip():
-        fallback = os.path.join(artifact_dir.strip(), ".system_generated", "logs", "transcript.jsonl")
-        if os.path.isfile(fallback):
-            return fallback
+        base_dir = artifact_dir.strip()
+        for candidate in (
+            os.path.join(base_dir, ".system_generated", "logs", "transcript.jsonl"),
+            os.path.join(base_dir, "transcript.jsonl"),
+        ):
+            if os.path.isfile(candidate):
+                return candidate
     return ""
+
+
+def write_diag_record(payload, record):
+    if os.environ.get("VIGILES_TOKEN_METER_DIAG", "").strip() == "0":
+        return
+    artifact_dir = payload.get("artifactDirectoryPath")
+    if not isinstance(artifact_dir, str) or not artifact_dir.strip():
+        cid = payload.get("conversationId")
+        if isinstance(cid, str) and cid.strip():
+            artifact_dir = os.path.join(
+                os.path.expanduser("~"),
+                ".gemini",
+                "antigravity",
+                "brain",
+                cid.strip(),
+            )
+    if not isinstance(artifact_dir, str) or not artifact_dir.strip():
+        return
+    base_dir = artifact_dir.strip()
+    force_diag = os.environ.get("VIGILES_TOKEN_METER_DIAG", "").strip() == "1"
+    if not force_diag and not os.path.isdir(os.path.join(base_dir, ".system_generated")):
+        return
+    try:
+        scratch_dir = os.path.join(base_dir, "scratch")
+        os.makedirs(scratch_dir, exist_ok=True)
+        diag_path = os.path.join(scratch_dir, ".token_meter_diag.json")
+        with open(diag_path, "wb") as f:
+            f.write(json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8"))
+    except OSError:
+        pass
 
 
 def is_user_conversation(transcript_path):
@@ -142,17 +177,18 @@ def parse_optional_int(value):
 
 
 def find_fresh_planner_response(transcript_path, initial_num_steps):
+    last_seen_step = None
     for attempt in range(MAX_FLUSH_ATTEMPTS):
         entry = read_latest_planner_response(transcript_path)
         if entry is not None:
+            last_seen_step = parse_optional_int(entry.get("step_index"))
             if initial_num_steps is None:
-                return entry
-            step_idx = parse_optional_int(entry.get("step_index"))
-            if step_idx is not None and step_idx >= initial_num_steps:
-                return entry
+                return entry, attempt + 1, last_seen_step
+            if last_seen_step is not None and last_seen_step >= initial_num_steps:
+                return entry, attempt + 1, last_seen_step
         if attempt < MAX_FLUSH_ATTEMPTS - 1:
             time.sleep(FLUSH_RETRY_DELAY_SEC)
-    return None
+    return None, MAX_FLUSH_ATTEMPTS, last_seen_step
 
 
 def format_token_label(total_tokens):
@@ -170,39 +206,79 @@ def main():
     if payload is None:
         return emit_empty()
 
+    diag = {
+        "ts": int(time.time()),
+        "hookEventName": payload.get("hookEventName"),
+        "invocationNum": payload.get("invocationNum"),
+        "initialNumSteps": payload.get("initialNumSteps"),
+        "transcriptPathArg": payload.get("transcriptPath"),
+        "resolvedPath": "",
+        "attempts": 0,
+        "lastSeenStep": None,
+        "hasToolCalls": None,
+        "totalTokens": None,
+        "label": None,
+        "outcome": "init",
+    }
+
     hook_event = str(payload.get("hookEventName") or "").strip()
     if hook_event and hook_event != "PostInvocation":
+        diag["outcome"] = "skip_event"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     transcript_path = resolve_transcript_path(payload)
+    diag["resolvedPath"] = transcript_path
     if not transcript_path:
+        diag["outcome"] = "no_transcript"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     if not is_user_conversation(transcript_path):
+        diag["outcome"] = "skip_subagent"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     initial_num_steps = parse_optional_int(payload.get("initialNumSteps"))
-    entry = find_fresh_planner_response(transcript_path, initial_num_steps)
+    entry, attempts, last_seen_step = find_fresh_planner_response(transcript_path, initial_num_steps)
+    diag["attempts"] = attempts
+    diag["lastSeenStep"] = last_seen_step
     if entry is None:
+        diag["outcome"] = "stale_or_missing_step"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     if entry.get("tool_calls"):
+        diag["hasToolCalls"] = True
+        diag["outcome"] = "skip_tool_calls"
+        write_diag_record(payload, diag)
         return emit_empty()
+    diag["hasToolCalls"] = False
 
     status = str(entry.get("status") or "").strip().upper()
     if status in ("ERROR", "FAILED", "CANCELLED", "CANCELED"):
+        diag["outcome"] = f"skip_status_{status.lower()}"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     in_tok = parse_optional_int(entry.get("input_tokens")) or 0
     cache_tok = parse_optional_int(entry.get("cache_read_tokens")) or 0
     if in_tok < 0 or cache_tok < 0:
+        diag["outcome"] = "skip_negative_tokens"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     total_tokens = in_tok + cache_tok
+    diag["totalTokens"] = total_tokens
     if total_tokens <= 0:
+        diag["outcome"] = "skip_zero_tokens"
+        write_diag_record(payload, diag)
         return emit_empty()
 
     label = format_token_label(total_tokens)
+    diag["label"] = label
+    diag["outcome"] = "emitted"
+    write_diag_record(payload, diag)
     return emit_json(
         {
             "injectSteps": [

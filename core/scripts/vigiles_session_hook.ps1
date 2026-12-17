@@ -126,46 +126,9 @@ $isolatedMission = @{
     updatedAt             = (Get-Date).ToString("o")
 }
 
-$proInjectMessage = ""
-if ($isProCommand -and -not [string]::IsNullOrWhiteSpace($wsPrimaryPath) -and (Test-Path -LiteralPath $wsPrimaryPath)) {
-    $sessMgr = Join-Path $scriptsDir "vigiles_session_manager.ps1"
-    if (-not (Test-Path $sessMgr)) {
-        $sessMgr = Join-Path $PSScriptRoot "vigiles_session_manager.ps1"
-    }
-    if (Test-Path $sessMgr) {
-        try {
-            $forceWtArg = if ($userInput -match '(--isolated|--worktree)\b') { @("-ForceWorktree") } else { @() }
-            $mgrArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $sessMgr, "-Action", "Start", "-ConversationId", $conversationId, "-ArtifactDir", $artifactDir, "-WorkspacePath", $wsPrimaryPath, "-Json") + $forceWtArg
-            $mgrOut = (& powershell.exe @mgrArgs 2>$null | Out-String).Trim()
-            if (-not [string]::IsNullOrWhiteSpace($mgrOut)) {
-                $sessInfo = $mgrOut | ConvertFrom-Json
-                if ($sessInfo -and $sessInfo.isGitRepo) {
-                    $isolatedMission["sessionMode"] = $sessInfo.mode
-                    $isolatedMission["effectiveWorkDir"] = $sessInfo.effectiveWorkDir
-                    $isolatedMission["worktreePath"] = $sessInfo.worktreePath
-                    $isolatedMission["branchName"] = $sessInfo.branchName
-                    $durumPath = if (-not [string]::IsNullOrWhiteSpace($artifactDir)) { (Join-Path $artifactDir "DURUM.md").Replace('\', '/') } else { "<artifactDirectoryPath>/DURUM.md" }
-
-                    if ($sessInfo.mode -eq "WORKTREE" -and -not [string]::IsNullOrWhiteSpace($sessInfo.worktreePath)) {
-                        $wtForward = $sessInfo.worktreePath.Replace('\', '/')
-                        $repoForward = $sessInfo.repoRoot.Replace('\', '/')
-                        $proInjectMessage = "[VIGILES PARALEL SANTIYE IZOLASYONU - WORKTREE AKTIF]: Bu depoda eszamanli baska bir /pro oturumu aktif oldugu icin cakismasiz izole Git worktree santiyesi acildi (shortId: $($sessInfo.shortId), branch: $($sessInfo.branchName)). ZORUNLU CALISMA KURALLARI: (1) Tum dosya okuma, write_file, edit_file, run_command ve invoke_subagent hedeflerini YALNIZCA su izole klasor uzerinden calistirin: $wtForward . Ana klasore ($repoForward) kesinlikle yazmayin (Path Guard tarafindan reddedilir). (2) DURUM.md dosyanizi proje kokune degil YALNIZCA su artifact yoluna yazin: $durumPath . (3) Is bitip Bagimsiz Yargic onayladiginda ana klasore yazmadan veya install.ps1 / git push calistirmadan kullaniciya /merge ile ana klasore birlestirebilecegini bildirin."
-                    } elseif ($sessInfo.mode -eq "MAIN_TREE" -and $sessInfo.preExistingDirty -and $sessInfo.preExistingDirty.Count -gt 0) {
-                        $repoForward = $sessInfo.repoRoot.Replace('\', '/')
-                        $proInjectMessage = "[VIGILES SANTIYE BILGISI - MAIN_TREE]: Ana klasorde ($repoForward) calisiyorsunuz. DURUM.md dosyanizi proje kokune degil YALNIZCA su artifact yoluna yazin: $durumPath . Bilgilendirme: Klasorde onceki gorevlerden kalan $($sessInfo.preExistingDirty.Count) adet commitlenmemis dosya mevcut; bunlar aktif paralel cakisma degildir, durup beklemeyin, onlara dokunmadan kendi gorevinize odaklanin."
-                    }
-                }
-            }
-        } catch {}
-    }
-}
-
 Write-IsolatedMissionRecord -missionsDir $missionsStateDir -cid $conversationId -record $isolatedMission
 
 $injectParts = [System.Collections.Generic.List[string]]::new()
-if (-not [string]::IsNullOrWhiteSpace($proInjectMessage)) {
-    $injectParts.Add($proInjectMessage)
-}
 if ($isBareVigilesCommand) {
     $modeLabel = if ($isBareProCommand) { "/pro" } else { "/lite" }
     $bareInjectMessage = "[VIGILES YALIN KOMUT VARSAYILANI]: Kullanici ek metin yazmadan yalnizca $modeLabel komutu gonderdi. (1) Sohbette uzerinde mutabik kalinmis guncel, tek ve net bir plan varsa (ornegin son /planner ciktisi ve ona ait guncel implementation_plan.md veya son mesajlarda kesinlesen tek plan), bunu 'Tamamdir, bu plani uygula' talimati say ve dogrudan $modeLabel protokoluyle uygulamaya basla. (2) Uzun sohbette onceki bitmis eski bir implementation_plan.md dosyasini guncel baglamla ilgisizse tekrar uygulama. (3) Ortada henuz netlesmis bir plan yoksa (yeni/bos sohbet veya secilmemis coklu secenekler varsa) tahmin yurutup dosya degistirme; kisa ve net bicimde ne uygulanacagini sor (somut secenekler varsa ask_question kullan)."

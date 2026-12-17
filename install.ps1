@@ -66,6 +66,12 @@ $legacyArtifacts = @(
     (Join-Path $targetConfig "scripts\manage_heartbeat.ps1"),
     (Join-Path $targetConfig "scripts\telemetry_server.ps1"),
     (Join-Path $targetConfig "scripts\ensure_live_mission_control.ps1"),
+    (Join-Path $targetConfig "scripts\git_push_manager.ps1"),
+    (Join-Path $targetConfig "scripts\git_pr_manager.ps1"),
+    (Join-Path $targetConfig "scripts\vigiles_merge_manager.ps1"),
+    (Join-Path $targetConfig "scripts\vigiles_session_manager.ps1"),
+    (Join-Path $targetConfig "scripts\session_file_ledger.ps1"),
+    (Join-Path $targetConfig "scripts\chat_diff_viewer.ps1"),
     (Join-Path $targetConfig "templates\live_mission_control.html"),
     (Join-Path $targetConfig "templates\live_mission_control_light.html"),
     (Join-Path $targetConfig "templates\live_playground.html"),
@@ -87,7 +93,12 @@ $legacySkillDirs = @(
     (Join-Path $targetConfig "skills\consilium"),
     (Join-Path $targetConfig "skills\vigiles"),
     (Join-Path $targetConfig "skills\live"),
-    (Join-Path $targetConfig "skills\thinkdeep")
+    (Join-Path $targetConfig "skills\thinkdeep"),
+    (Join-Path $targetConfig "skills\pushprep"),
+    (Join-Path $targetConfig "skills\pushadd"),
+    (Join-Path $targetConfig "skills\pushremove"),
+    (Join-Path $targetConfig "skills\merge"),
+    (Join-Path $targetConfig "skills\chatdiff")
 )
 foreach ($legacySkillDir in $legacySkillDirs) {
     if (Test-Path $legacySkillDir) {
@@ -128,19 +139,24 @@ if (Test-Path $hooksDest) {
     }
 }
 
-$retiredHookKeys = @("live-mission-control")
-foreach ($rk in $retiredHookKeys) {
-    if ($mergedHooks.Contains($rk)) {
-        $mergedHooks.Remove($rk)
+$retiredHookKeys = @("live-mission-control", "session-file-ledger")
+$personalHooks = [ordered]@{}
+foreach ($key in $mergedHooks.Keys) {
+    if (($key -notin $retiredHookKeys) -and (-not $srcHooksObj.PSObject.Properties[$key])) {
+        $personalHooks[$key] = $mergedHooks[$key]
     }
 }
 
+$finalHooks = [ordered]@{}
+foreach ($pk in $personalHooks.Keys) {
+    $finalHooks[$pk] = $personalHooks[$pk]
+}
 foreach ($prop in $srcHooksObj.PSObject.Properties) {
-    $mergedHooks[$prop.Name] = $prop.Value
+    $finalHooks[$prop.Name] = $prop.Value
 }
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-[System.IO.File]::WriteAllText($hooksDest, ($mergedHooks | ConvertTo-Json -Depth 10), $utf8NoBom)
+[System.IO.File]::WriteAllText($hooksDest, ($finalHooks | ConvertTo-Json -Depth 10), $utf8NoBom)
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host "✅ KURULUM BASARIYLA TAMAMLANDI!" -ForegroundColor Green

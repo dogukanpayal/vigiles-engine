@@ -1,7 +1,7 @@
 # 🏛️ Vigiles Engine
 ### Kurşungeçirmez Otonom Yazılım Şirketi ve Güvenlik Kalkanı
 
-[![Tests](https://img.shields.io/badge/Tests-15%2F15%20Passing-brightgreen?style=flat-square&logo=powershell)](./Run-MasterVerification.ps1)
+[![Tests](https://img.shields.io/badge/Tests-11%2F11%20Passing-brightgreen?style=flat-square&logo=powershell)](./Run-MasterVerification.ps1)
 [![Platform](https://img.shields.io/badge/Antigravity-2.0%20Ready-blue?style=flat-square&logo=google)](https://antigravity.google)
 [![Architecture](https://img.shields.io/badge/Protocol-Vigiles%20Autonomous-purple?style=flat-square)](#-sistem-mimarisi)
 [![Security](https://img.shields.io/badge/Security-Zero--Leak%20%26%20Anti--Bloat-red?style=flat-square)](#-g%C3%BCvenlik-ve-performans-muhaf%C4%B1zlar%C4%B1)
@@ -90,7 +90,7 @@ flowchart TD
 | **16** | **GÖRSEL RAPOR (`/rapor`)** | UI değişikliklerinde ekran görüntülü yerel HTML raporu üretir. |
 | **17** | **GECE NÖBETÇİSİ** | Gece 03:00'te uykuda refactoring ve güvenlik devriyesi yapar. |
 | **18** | **HATA DEDEKTİFİ** | Sentry MCP hata loglarını otomatik olarak TDD testine dönüştürür. |
-| **19** | **GİT & DEPLOY KONTROLÜ** | Sıfır otomatik git prensibi; iş bitince haber verir, `/push` ile add+commit+push icra eder. |
+| **19** | **GİT & GÜVENLİ `/push`** | Evrensel sıfır otomatik Git (`project_write_lock.ps1`); ajanlar kendiliğinden commit/push yapamaz, yalnızca kullanıcı `/push` yazdığında sızıntı korumalı tek turluk aktarım çalışır. |
 
 ---
 
@@ -106,36 +106,30 @@ Vigiles ekosistemi, işin büyüklüğüne ve risk seviyesine göre **iki ayrı 
 | **Planlama Modeli** | `DURUM.md` şantiye defteri + Mimar aşaması | **3 Satırlık Satır İçi (Inline) Mikro-Plan** |
 | **Test & Doğrulama** | E2E + Görsel Snapshot QA + Kaos Monkey | **Hedefli Sanity Check (Sadece ilgili birim test / syntax)** |
 | **Güvenlik (Zero-Leak)** | ✅ Tavizsiz koruma (API key / .env engeli) | ✅ Tavizsiz koruma (API key / .env engeli) |
-| **Git & Dağıtım** | ✅ Sıfır otomatik Git (`/push` ile tek komut) | ✅ Sıfır otomatik Git (`/push` ile tek komut) |
+| **Git & Dağıtım** | ✅ Evrensel sıfır otomatik Git (`project_write_lock.ps1`) | ✅ Evrensel sıfır otomatik Git (`project_write_lock.ps1`) |
 
 ---
 
-## 🚀 İki Aşamalı Güvenli Git Dağıtım Pipeline'ı (`/pushprep` -> `/push`)
+## 🔒 Proje Başına Tek Yazıcı Kuyruğu & Evrensel Sıfır Oto-Git (`project_write_lock.ps1`)
 
-Vigiles Engine sisteminde **Sıfır Otomatik Git Prensibi (Zero Auto-Git)** geçerlidir. Sistem geliştirme sırasında asla kullanıcıdan habersiz veya otonom olarak `git add`, `git commit` veya `git push` komutlarını çalıştırmaz:
+Vigiles Engine sisteminde paralel `.worktrees` karmaşası yerine **Proje Başına Tek Yazıcı Kuyruğu** ve tüm sohbetler için **Sıfır Otomatik Git (Zero Auto-Git)** prensibi geçerlidir:
 
-1. **Hazır Bildirimi:** Tüm TDD testleri, kaos testleri ve Bağımsız Yargıç onayı tamamlandığında sistem dosyaları çalışma dizininde hazır bekletir ve kullanıcıya açık bildirim sunar:
-   > 🚀 **Çalışma Tamamlandı ve Doğrulandı!**  
-   > Pushlanacak dosyaları incelemek için **`/pushprep`**, doğrudan önizleyip göndermek için **`/push`** komutunu yazabilirsiniz.
-2. **Önizleme & Seçici Düzenleme (`/pushprep`, `/pushremove`, `/pushadd`):**
-   - **`/pushprep`**: Çalışma ağacındaki tüm dosyaları (`-uall`) ve bekleyen yerel commitleri numaralı manifesto (`.git/vigiles/pushprep.json`) olarak listeler; Zero-Leak kontrolü yapar.
-   - **`/pushremove <no|dosya> [--ignore]`**: Seçilen dosyaları bilgisayardan silmeden push paketinden çıkarır (`--ignore` ile `.gitignore`'a işler).
-   - **`/pushadd <no|dosya>`**: Çıkarılan, yeni oluşan veya güvenli `.gitignore` dosyalarını pakete dahil eder.
-3. **Zorunlu Önizleme Kapılı Seçici `/push`:**
-   - Öncesinde `/pushprep` yapılmamışsa doğrudan `/push` pushlamayı durdurur ve önce listeyi onayınıza sunar.
-   - Onaylı pakette `git add -A` yerine yalnızca seçili dosyalar pathspec ile sahneye eklenir (`Stage == Manifesto` doğrulaması), commitlenir ve GitHub'a aktarılır.
+1. **Tek Yazıcı Kuyruğu (`project_write_lock.ps1`):** Aynı proje kökünde eşzamanlı yalnızca **1 ana sohbet** (ve `subagent_map.json` / `conversation_summaries.db` üstünden eşlenen kendi alt ajanları) yazma kilidini tutar. Farklı projeler, okuma (`read_file`) ve salt-okunur modlar (`/t`, `/planner`, `/summary`) tamamen serbesttir.
+2. **Schedule Bekleme & 3dk / 1dk `ask_question` Eskalasyonu:** Kilit doluyken yazmaya çalışan ikinci sohbet anında durdurulur (`deny`), `schedule` (~30 sn) ile bekleyip kilit açılınca dosyayı yeniden okuyarak devam eder. Sahip 3 dakika ilerlemezse (veya `ask_question` bekliyorsa 1 dakikada) ikinci sohbete durup kullanıcıya interaktif **`ask_question`** pop-up'ı ile (`ResetWait` / `Takeover` / `LeaveQueue`) sorması emredilir.
+3. **Evrensel Sıfır Otomatik Git & Tek Turluk `/push` Kapısı:** Hiçbir ajan veya terminal komutu (saf test koşucuları hariç) kendiliğinden `git add`, `git commit` veya `git push` çalıştıramaz. Yalnızca kullanıcı açıkça `/push` yazdığında o tek turda ayrı adımlar ve evrensel `.env`/gizli anahtar/rapor/`--force` korumasıyla güvenli aktarım yapılır.
 
 ---
 
+```text
 ├── core/                                      # Küresel Sistem Bileşenleri
-│   ├── skills/                                # Pro (/pro, /p), Gitignore (/gitignore), Rapor (/rapor), Merge (/merge), ChatDiff (/chatdiff), Think (/think, /t), ThinkQuick, Planner, Summary, Design, Lite (/lite, /l), Push
+│   ├── skills/                                # Pro (/pro, /p), Push (/push), Gitignore (/gitignore), Rapor (/rapor), Think (/think, /t), ThinkQuick, Planner, Summary, Design, Lite (/lite, /l)
 │   │   └── design/                            # Anti-Slop UI Tasarım Disiplini & references/anti_slop_catalog.md
 │   ├── templates/                             # Tek Kaynak Şablonlar (Görsel Rapor, Tasarım Sözleşmesi, gitignore_profiles.json)
 │   │   └── DESIGN.template.md                 # Proje Bazlı Tasarım Sözleşmesi (DESIGN.md) Şablonu
-│   ├── scripts/                               # session/merge/ledger/chatdiff, gitignore_advisor, visual_report_generator, command_watchdog, sentinel_guard, git_push_manager
+│   ├── scripts/                               # project_write_lock, gitignore_advisor, visual_report_generator, command_watchdog, sentinel_guard, think_readonly_guard
 │   └── hooks.json                             # Taşınabilir Antigravity Engine Lifecycle Hooks
 │
-├── tests/                                     # Konsolide Sistem, İzolasyon & Kaos Test Paketi (15 Paket)
+├── tests/                                     # Konsolide Sistem, İzolasyon & Kaos Test Paketi (11 Paket)
 │   ├── Test-*.ps1                             # Birim, Entegrasyon & Mod Bütünlüğü Doğrulamaları
 │   └── Chaos-*.ps1                            # Yüksek Yük, Deadlock ve Yarış Durumu Testleri
 │
@@ -145,7 +139,7 @@ Vigiles Engine sisteminde **Sıfır Otomatik Git Prensibi (Zero Auto-Git)** geç
 │
 ├── KURALLAR.md                                # Şirket Anayasası (KURAL-001 - KURAL-029)
 ├── install.ps1                                # Taşınabilir & Hook-Merge Destekli Kurulum Betiği
-└── Run-MasterVerification.ps1                 # Konsolide 15/15 Sistem Doğrulayıcı (Paket Başı OS Timeout Korumalı)
+└── Run-MasterVerification.ps1                 # Konsolide 11/11 Sistem Doğrulayıcı (Paket Başı OS Timeout Korumalı)
 ```
 
 ---
@@ -163,11 +157,10 @@ Antigravity ortamınızı tam donanımlı bir Ar-Ge ve Yazılım Fabrikasına d�
 | **Design (Anti-Slop UI Disiplini)** | `/design` *(veya `/ui`, `/anti-slop`)* | 4 satırlık Tasarım Tezi, klişe kara listesi, `DESIGN.md` sözleşmesi, WCAG AA & Takas Testi *(Backend/CLI'da 0 kota)* | 🎨 UI Tasarım & `DESIGN.md` Sözleşmesi | 0 (`design-critic` `/pro` içinde) |
 | **Vigiles Pro (Ağır İnşaat)** | `/pro` / `/p` | Sıfırdan modül inşası, ağır refactor, TDD kapalı döngü, Kaos testi, Bağımsız Yargıç onayı | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
 | **Vigiles Light (Cerrahi Hız)** | `/lite` / `/l` | Hızlı bugfix, CSS/Tailwind rötüşları, <30s müdahale, hedefli tekil sanity test | ✅ Evet (Nokta Atışı Cerrahi) | 0 |
-| **Görsel Değişiklik Raporu** | `/rapor` | Arayüz değişiklikleri için ekran görüntülü ve kısa açıklamalı sade HTML rapor üretir (`.gitignore` + GitHub push engelli, 0 HTML token) | ❌ Yalnızca Yerel Rapor + `.gitignore` | 0 / `browser` *(eksikse)* |
-| **Git Push Manager (Dağıtım)** | `/pushprep`, `/pushremove`, `/pushadd`, `/push` | İki aşamalı önizlemeli & seçici Git pipeline'ı (Zero-Leak + Stage Parity + eksik `.gitignore` uyarısı) | ❌ Yalnızca Git Dağıtımı | 0 |
+| **Görsel Değişiklik Raporu** | `/rapor` | Arayüz değişiklikleri için ekran görüntülü ve kısa açıklamalı sade HTML rapor üretir (`.gitignore` + Git engelli, 0 HTML token) | ❌ Yalnızca Yerel Rapor + `.gitignore` | 0 / `browser` *(eksikse)* |
+| **Tek Yazıcı Kuyruğu & Sıfır Oto-Git** | `project_write_lock.ps1` | Aynı projede tek yazıcı + alt ajan paylaşımı (`schedule` + 3dk/1dk `ask_question`), evrensel sıfır oto-Git engeli ve tek turluk `/push` güvenlik kapısı | 🔒 Kilit & Guard | 0 |
+| **Güvenli Otomatik Push** | `/push` | Tüm değişiklikleri `git add -A` ile sahneler, gerçek `diff` incelemesiyle İngilizce önekli (`feat:`, `fix:`) commit yazar ve `.env`/anahtar/rapor/`--force` korumasıyla pushlar | 🚀 Tek Tur Git Push | 0 |
 | **Akıllı .gitignore Danışmanı** | `/gitignore` | Teknoloji tespiti + budamalı disk taraması ile çevrimdışı `.gitignore` önerisi, onaylı yazım ve güvenli `-Untrack` | ✅ Onaylı `.gitignore` Yazımı | 0 |
-| **Sohbet Değişiklik Görünümü** | `/chatdiff` *(ve `--list`, `<hedef>`, `--diff`)* | Yalnızca bu sohbete (veya seçilen sohbete) özel bekleyen değişiklikleri, paralel worktree ve yerel commitleri salt-okunur listeler | ❌ **ASLA (Zero-Mutation)** | 0 |
-| **Paralel Worktree Merge** | `/merge` | Aynı repoda paralel açılan `/pro` worktree şantiyesini kontrollü 3-way birleştirme ile ana klasöre aktarır | ✅ Kontrollü 3-Way Merge | 0 |
 
 ---
 
@@ -201,21 +194,17 @@ Baş Mimar anında `DURUM.md` ve `KURALLAR.md` sözleşmelerini açacak ve 19 el
 | Test Paketi | Test Edilen Alan | Sonuç |
 | :--- | :--- | :---: |
 | `tests/Test-CommandWatchdog.ps1` | Evrensel Komut Bekçisi (`command-watchdog`), Akıllı Nabız Ölçer & OS Süreç Ağacı Giyotini Doğrulaması | ✅ GEÇTİ |
-| `tests/Test-ChatDiffViewer.ps1` | Sohbet Odaklı Salt-Okunur Değişiklik Görüntüleyici (`/chatdiff`), Worktree, Zero-Mutation & Zero-Leak Maskeleme | ✅ GEÇTİ |
-| `tests/Test-GitPushManager.ps1` | İki Aşamalı Seçici Git Pipeline'ı (`/pushprep` -> `/pushremove` / `/pushadd` -> `/push`) | ✅ GEÇTİ |
-| `tests/Test-SessionPushIsolation.ps1` | Çoklu Sohbet Dosya Zimmeti, Katı Kilit & Mutex Kaos İzolasyonu | ✅ GEÇTİ |
+| `tests/Test-ProjectWriteLock.ps1` | Proje Başına Tek Yazıcı Kuyruğu (`project_write_lock`), Alt Ajan Paylaşımı, 3dk/1dk `ask_question` Eskalasyonu & Evrensel Zero Auto-Git + 4 Süreç Mutex Kaosu | ✅ GEÇTİ |
 | `tests/Test-VigilesLightIntegrity.ps1` | Vigiles Light (`/lite`) Cerrahi Müdahale Protokol Bütünlüğü | ✅ GEÇTİ |
 | `tests/Test-VigilesIsolation.ps1` | Koşullu Vigiles İzolasyonu & Telemetri / Kota Dürtücüsü İmha Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-VigilesConsiliumIntegrity.ps1` | ThinkQuick / Think / Planner / Summary (`/thinkquick`, `/think`, `/t`, `/planner`, `/summary`) & Salt-Okunur Kanca Bütünlüğü | ✅ GEÇTİ |
 | `tests/Test-ConsiliumScenarioSimulation.ps1` | `/think` (Plansız Analiz) & `/planner` (Uygulama Planı) Senaryo Simülasyonu | ✅ GEÇTİ |
 | `tests/Test-AntiSlopDesignSystem.ps1` | Anti-Slop UI Tasarım Disiplini, `DESIGN.md` & `design-critic` Doğrulaması | ✅ GEÇTİ |
-| `tests/Test-MultiSessionWorktree.ps1` | Hibrit Adaptif Çoklu Oturum İzolasyonu, Worktree Yol Kalkanı & Kontrollü 3-Way `/merge` Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-ContextSelectArchitecture.ps1` | Context Engineering `Select` Mimarisi, `KURALLAR.md` (< 10 KB) & `AGENTS.md` (< 3 KB) Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-VisualReportSystem.ps1` | Koşullu `/rapor` Görsel Değişiklik Raporu & 3 Katmanlı GitHub Push Kilidi Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-GitignoreAdvisor.ps1` | Akıllı `/gitignore` Teknoloji Tespiti, Budamalı Tarama & `-Untrack` Doğrulaması | ✅ GEÇTİ |
 | `tests/Test-ContextTokenMeter.ps1` | Antigravity `PostInvocation` Bağlam Token Sayacı (`context-token-meter`) Doğrulaması | ✅ GEÇTİ |
-| `tests/Chaos-ParallelProSessions.ps1` | Eşzamanlı Çift `/pro` Yarış Durumu, Ortak Dosya & `KURALLAR.md` Kural Çakışması Dayanıklılığı | ✅ PÜSKÜRTÜLDÜ |
-| **KONSOLİDE RAPOR** | **Tüm Sistem Bileşenleri (15/15 Paket, 0 Kusur)** | **✅ %100 BAŞARILI** |
+| **KONSOLİDE RAPOR** | **Tüm Sistem Bileşenleri (11/11 Paket, 0 Kusur)** | **✅ %100 BAŞARILI** |
 
 ---
 

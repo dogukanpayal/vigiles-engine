@@ -38,7 +38,7 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
    - Mimarın onaylanmış planını alır, ekibin tüm çarklarını koordine eder.
 * **📋 `<artifactDirectoryPath>/DURUM.md` (İzole Canlı Şantiye Tahtası)**:
    - Oturuma özel canlı çalışma belleği (`~/.gemini/antigravity/brain/<conversationId>/DURUM.md`). Plan adımları, anlık aşama, açık kusurlar ve geçilen testler burada tutulur; paralel sohbetler arası çakışma ve çalışma dizini kirliliği tamamen engellenir.
-   - **Paralel Şantiye & Worktree Kuralı (`ADR-025`):** Aynı depoda tek aktif `/pro` varsa doğrudan ana klasörde çalışılır (önceki kirli dosyalar çakışma sebebi sayılmaz). Eşzamanlı 2.+ `/pro` açıldığında kanca otomatik `.worktrees/pro-<kısa-id>` izole şantiyesi açar; işçi ve `invoke_subagent` hedefleri yalnızca bu worktree üzerinden yürütülür.
+   - **Proje Başına Tek Yazıcı Kuyruğu (`project_write_lock.ps1`):** Aynı proje kökünde eşzamanlı yalnızca 1 ana sohbet ve onun alt ajanları (`subagent_map.json` / `conversation_summaries.db` eşlemesiyle) yazma kilidini tutar; başka projeler, okuma işlemleri ve `/t` / `/planner` tamamen serbesttir. Başka bir sohbet projeyi kilitlediyse yazma engellendiğinde `schedule` (~30 sn) ile bekleyip kilit açılınca dosyayı yeniden okuyarak devam et; kilit sahibi uzun süre ilerlemez veya `ask_question` beklerse kullanıcıya **mutlaka `ask_question` pop-up'ı** ile sor.
 
 ### 2. Uygulama & Güvenlik Katmanı
 7. **SUBAGENT ŞEFİ (Saha Şefi / Dispatcher)**:
@@ -82,22 +82,14 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
     - Gece 03:00'te bağımsız olarak uyanıp güvenlik açıklarını, paket güncellemelerini ve regresyon testlerini tarar, masanıza `SABAH_RAPORU.md` bırakır.
 18. **🩺 HATA DEDEKTİFİ (Sentry MCP Köprüsü)**:
     - İsteğe bağlı Sentry MCP akışındaki hata stack trace'lerini yakalayıp TDD testine dönüştürür ve onarımı Yargıç onayına sunar.
-19. **🔀 GİT & DEPLOY FABRİKASI (Sıfır Otomatik Git & Kontrollü `/merge` -> `/pushprep` -> `/push`)**:
+19. **🔀 SIFIR OTOMATİK GİT & MANUEL TESLİM KONTROLÜ**:
     - **SIFIR OTOMATİK GİT İLKESİ**:
-      * Sistem veya alt ajanlar geliştirme sırasında **ASLA otomatik olarak `git add`, `git commit` veya `git push` YAPMAZ.**
-      * Kodlar, testler ve dokümanlar yerel çalışma dizininde (veya paralel `.worktrees/pro-<id>` şantiyesinde) hazır bekletilir.
-      * Oturum izole `.worktrees/pro-<id>` şantiyesinde çalıştıysa iş sonunda ana klasöre yazılmaz, küresel `install.ps1` çalıştırılmaz ve kullanıcıya bildirilir:
-        > 🔀 **İzole Paralel Şantiyede Çalışma Tamamlandı ve Doğrulandı!**  
-        > Değişiklikleri önizleyip kontrollü 3-way birleştirme ile ana klasöre aktarmak için **`/merge`** komutunu yazabilirsiniz.
-      * Oturum ana klasörde çalıştıysa ve Bağımsız Yargıç onay verdiyse sistem durur ve kullanıcıya haber verir:
+      * Sistem veya alt ajanlar geliştirme sırasında **ASLA `git add`, `git commit` veya `git push` ÇALIŞTIRMAZ.** (`project_write_lock.ps1` evrensel olarak engeller).
+      * Kodlar, testler ve dokümanlar yerel proje klasöründe hazır bekletilir; Bağımsız Yargıç onay verdiğinde sistem durur ve kullanıcıya haber verir:
         > 🚀 **Çalışma Tamamlandı ve Doğrulandı!**  
-        > Pushlanacak dosyaları incelemek için **`/pushprep`**, doğrudan önizleyip GitHub'a göndermek için **`/push`** komutunu yazabilirsiniz.
+        > Tüm değişiklikler çalışma klasöründe hazır; uzak depoya göndermek için **`/push`** yazabilir veya Git işlemlerini manuel olarak gerçekleştirebilirsiniz.
       * **Koşullu `/rapor` Önerisi (Yalnızca Görsel/UI Değişikliklerinde):** Oturumda görünen arayüzde (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, UI bileşeni/stili vb.) değişiklik yapıldıysa veya UI ekran görüntüsü alındıysa teslimat mesajının en altına şu tek satırlık öneriyi ekle *(salt backend/CLI/betik/doküman işlerinde kesinlikle ekleme)*:
         > 🖼️ Yapılan görsel değişiklikleri ekran görüntülü incelemek için **`/rapor`** komutunu yazabilirsiniz.
-    - **İki Aşamalı Seçici Pipeline (`/pushprep`, `/pushremove`, `/pushadd`, `/push`)**:
-      * `/pushprep`: Gidecek tüm dosyaları ve bekleyen commitleri numaralandırıp `.git/vigiles/pushprep.json` manifestosuna kaydeder.
-      * `/pushremove <no|dosya>` / `/pushadd <no|dosya>`: Yerel dosyayı koruyarak paketten çıkarır (opsiyonel `--ignore`) veya ekler.
-      * `/push`: Önizleme yapılmadıysa Zorunlu Önizleme Kapısı'nı açar; onaylıysa yalnızca seçili dosyaları pathspec ile sahneler, `Stage == Manifesto` ve Zero-Leak doğrulaması yapıp commit + push icra eder.
 
 ---
 
@@ -136,7 +128,7 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
              ▼                 ▼
        [Şefe İade]       [14. HAFIZA UZMANI] ──> [15. KURALLAR.md]
                                │
-                               └──> [19. GİT & DEPLOY KONTROLÜ] (Hazır Bildirimi ──> Kullanıcı /push veya /merge Tetikler)
+                               └──> [19. MANUEL TESLİM BİLDİRİMİ] (Zero Auto-Git ──> Kullanıcı Manuel Git/Push Yapar)
 ```
 
 ---
@@ -150,8 +142,8 @@ Her elemanın görevi ve sorumluluk sınırı kesindir. Kimse başkasının işi
    - Bahsedilen tüm dosyalar `file:///` markdown linkleri ile clickable formatta verilir.
 3. **Güvenlikten Taviz Yok**:
    - Gizli Veri Muhafızı uyarısı alan hiçbir kod commit edilemez veya onaylanamaz.
-4. **Sıfır Otomatik Git ve İki Aşamalı `/pushprep` -> `/push` Yetkisi**:
-   - Sistem asla kendi kendine `git add`, `git commit` veya `git push` yapamaz. İş bittiğinde kullanıcıya "Dağıtıma Hazır" bildirimi sunulur; kullanıcı `/pushprep` ile dosyaları önizleyip `/pushremove` / `/pushadd` ile düzenledikten sonra `/push` komutuyla yalnızca onaylı dosyaları GitHub'a gönderir.
+4. **Sıfır Otomatik Git ve Kontrollü Teslimat Disiplini**:
+   - Sistem ve tüm alt ajanlar geliştirme sırasında asla kendiliğinden `git add`, `git commit` veya `git push` çalıştıramaz (`project_write_lock.ps1` engeller). İş bittiğinde kullanıcıya "Çalışma Tamamlandı" bildirimi sunulur; kullanıcı isterse **`/push`** komutuyla tek turda güvenli aktarım yapar ya da manuel Git kullanır.
 5. **Evrensel Sıkışan Komut Kalkanı (`command-watchdog`)**:
    - Tüm `run_command` çağrıları non-interactive (`vitest run`, `CI=true`, `git commit -m`) olmalı; canlı sunucular `IsDaemon: true` ile başlatılmalıdır. Eksik `NotificationTimeoutSeconds` alanları otomatik doldurulur ve donan süreç ağaçları Akıllı Nabız Ölçer (`invoke_with_timeout.ps1`) ile OS seviyesinde kesilir.
 6. **Yalın `/pro` Varsayılanı (Planı Doğrudan Uygula)**:

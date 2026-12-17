@@ -322,19 +322,19 @@ function Test-IsFastReadOnlyCommand($ast) {
     return $true
 }
 
-function Test-IsDirectPushOrDiffInvocation($ast, [string]$commandLine) {
+function Test-IsDirectLockInvocation($ast, [string]$commandLine) {
     $testRunnerPattern = '^(?i)(Test-|Chaos-|Scenario-|Run-MasterVerification).*\.ps1$'
-    $pushOrDiffPattern = '^(?i)(git_push_manager|chat_diff_viewer)\.ps1$'
+    $lockPattern = '^(?i)project_write_lock\.ps1$'
 
     if ($ast) {
         $cmdNodes = $ast.FindAll({ param($n) $n.GetType().Name -eq "CommandAst" }, $true)
-        $hasPushOrDiff = $false
+        $hasLockCmd = $false
         foreach ($cn in $cmdNodes) {
             $rawName = $cn.GetCommandName()
             if ([string]::IsNullOrWhiteSpace($rawName)) { continue }
             $leaf = [System.IO.Path]::GetFileName($rawName.Trim('"', "'")).ToLowerInvariant()
             if ($leaf -match $testRunnerPattern) { return $false }
-            if ($leaf -match $pushOrDiffPattern) { $hasPushOrDiff = $true; continue }
+            if ($leaf -match $lockPattern) { $hasLockCmd = $true; continue }
 
             if ($leaf -in @("powershell", "powershell.exe", "pwsh", "pwsh.exe")) {
                 $cArgs = Get-CmdArgs $cn
@@ -342,7 +342,7 @@ function Test-IsDirectPushOrDiffInvocation($ast, [string]$commandLine) {
                     if ($cArgs[$i] -match '^(?i)-File$' -and ($i + 1) -lt $cArgs.Length) {
                         $scriptLeaf = [System.IO.Path]::GetFileName($cArgs[$i + 1].Trim('"', "'"))
                         if ($scriptLeaf -match $testRunnerPattern) { return $false }
-                        if ($scriptLeaf -match $pushOrDiffPattern) { $hasPushOrDiff = $true }
+                        if ($scriptLeaf -match $lockPattern) { $hasLockCmd = $true }
                         break
                     }
                     if ($cArgs[$i] -match '^(?i)(-Command|-c)$' -and ($i + 1) -lt $cArgs.Length) {
@@ -353,12 +353,12 @@ function Test-IsDirectPushOrDiffInvocation($ast, [string]$commandLine) {
                 }
             }
         }
-        if ($hasPushOrDiff) { return $true }
-        return ($commandLine -match '\b(git_push_manager|chat_diff_viewer)\.ps1\b')
+        if ($hasLockCmd) { return $true }
+        return ($commandLine -match '\bproject_write_lock\.ps1\b')
     }
 
     $isOuterTest = ($commandLine -match '^\s*(?:powershell(?:\.exe)?\s+(?:[^;&|\r\n]*?-File\s+["'']?)?)?(?:[^;&|\r\n]*[\\/])?(?:Test-|Chaos-|Scenario-|Run-MasterVerification)[^;&|\r\n]*\.ps1(?:\s|$|["''])')
-    $isDirectScript = ($commandLine -match '\b(git_push_manager|chat_diff_viewer)\.ps1\b')
+    $isDirectScript = ($commandLine -match '\bproject_write_lock\.ps1\b')
     return ($isDirectScript -and -not $isOuterTest)
 }
 
@@ -478,7 +478,7 @@ if (Test-Path $wrapperScript) {
     $cid = if ($payload.conversationId) { [string]$payload.conversationId } else { "" }
     $artDir = if ($payload.artifactDirectoryPath) { [string]$payload.artifactDirectoryPath } else { "" }
     $cwd = if ($payload.cwd) { [string]$payload.cwd } elseif ($payload.workspacePaths -and $payload.workspacePaths.Count -gt 0) { [string]$payload.workspacePaths[0] } else { "" }
-    $isDirectPushOrDiff = Test-IsDirectPushOrDiffInvocation -ast $ast -commandLine $cmdLine
+    $isDirectLock = Test-IsDirectLockInvocation -ast $ast -commandLine $cmdLine
 
     $payloadFile = Join-Path $payloadDir ("cmd_" + [System.Guid]::NewGuid().ToString("N") + ".json")
     $wrapObj = @{
@@ -486,7 +486,7 @@ if (Test-Path $wrapperScript) {
         cwd                   = $cwd
         conversationId        = $cid
         artifactDir           = $artDir
-        injectConversationEnv = [bool]$isDirectPushOrDiff
+        injectConversationEnv = [bool]$isDirectLock
         idleTimeoutSec        = $idleSec
         hardTimeoutSec        = $hardSec
         pollIntervalMs        = 1000

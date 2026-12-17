@@ -70,12 +70,12 @@ try {
     Assert-Condition "lite frontmatter 'name: lite' icermeli" ($liteContent -match "name:\s*lite")
     Assert-Condition "Aciklamalarda /lite ve /vigiles-light tetikleyicileri yer almali" ($vlContent -match "/lite" -and $liteContent -match "/lite")
 
-    # TEST 3: Vigiles Light Çekirdek İlkeleri (0-Subagent, Mikro-Plan, Sıfır Sızıntı, /push)
+    # TEST 3: Vigiles Light Çekirdek İlkeleri (0-Subagent, Mikro-Plan, Sıfır Sızıntı, Sıfır Otomatik Git)
     Write-Host "`n[Grup 3] Cerrahi Icra Kurallari ve Guvenlik DNA'si:" -ForegroundColor Yellow
     Assert-Condition "0-Subagent (Sifir Alt Ajan) kurali acikca belirtilmeli" ($vlContent -match "0-Subagent")
     Assert-Condition "Mikro-Plan standardi tanimlanmali" ($vlContent -match "Mikro-Plan")
     Assert-Condition "Sifir-Sizinti (Zero-Leak) guvenlik kurali korunmali" ($vlContent -match "Zero-Leak")
-    Assert-Condition "Sifir Otomatik Git ve /push kontrolu korunmali" ($vlContent -match "/push")
+    Assert-Condition "Sifir Otomatik Git kurali korunmali ve /push /pushprep kalkmis olmali" (($vlContent -match "Sıfır Otomatik Git") -and ($vlContent -notmatch "/pushprep") -and ($liteContent -notmatch "/pushprep"))
     Assert-Condition "Hedefli Sanity / Tekil Birim Test kosumu yer almali" ($vlContent -match "Sanity")
     Assert-Condition "Yalin /lite varsayilani ve belirsizlik/eski plan korumasi her iki dosyada da yer almali" (($vlContent -match 'Yalın `/lite` Varsayılanı') -and ($liteContent -match 'Yalın `/lite` Varsayılanı') -and ($vlContent -match 'Eski Plan & Belirsizlik Koruması') -and ($liteContent -match 'Eski Plan & Belirsizlik Koruması')) "lite/vigiles-light icinde yalin komut varsayilani eksik"
 

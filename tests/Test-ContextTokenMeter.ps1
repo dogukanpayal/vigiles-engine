@@ -119,9 +119,23 @@ try {
     $r1Label = [string]$r1Obj.injectSteps[0].systemMessage.metadata.user_markdown
     $r1SysMsg = [string]$r1Obj.injectSteps[0].systemMessage.systemMessage
     $noAdvice = ($r1Label -notmatch 'compact|uyar|oner|sinir|dikkat|clear')
-    Assert-Test "T1. Nihai yanitta cmd /c uzerinden Token: 457K ve bos systemMessage donmeli" `
-        ($r1.ExitCode -eq 0 -and $r1Label -eq "Token: 457K" -and $r1SysMsg -eq "" -and $r1Obj.terminationBehavior -eq "" -and $noAdvice) `
-        "Exit=$($r1.ExitCode) | Label='$r1Label' | SysLen=$($r1SysMsg.Length)"
+
+    # T1b: Bozuk/olmayan transcriptPath geldiginde artifactDirectoryPath yedeğine dusmeli
+    $t1bArt = Join-Path $tempBase "t1b_art"
+    $t1bLogs = Join-Path $t1bArt ".system_generated\logs"
+    New-Item -ItemType Directory -Path $t1bLogs -Force | Out-Null
+    Copy-Item $t1Path (Join-Path $t1bLogs "transcript.jsonl") -Force
+    $r1b = Invoke-TokenMeter -scriptPath $coreScript -payload @{
+        hookEventName         = "PostInvocation"
+        initialNumSteps       = 1
+        transcriptPath        = (Join-Path $tempBase "yanlis_yol.jsonl")
+        artifactDirectoryPath = $t1bArt
+    }
+    $r1bLabel = [string]($r1b.Stdout | ConvertFrom-Json).injectSteps[0].systemMessage.metadata.user_markdown
+
+    Assert-Test "T1. Nihai yanitta cmd /c uzerinden Token: 457K ve artifactDirectoryPath yedeği calismali" `
+        ($r1.ExitCode -eq 0 -and $r1Label -eq "Token: 457K" -and $r1SysMsg -eq "" -and $r1Obj.terminationBehavior -eq "" -and $noAdvice -and $r1bLabel -eq "Token: 457K") `
+        "Exit=$($r1.ExitCode) | Label='$r1Label' | Fallback='$r1bLabel' | SysLen=$($r1SysMsg.Length)"
 
     # T2: Kucuk degerler ve yuvarlama (850, 16K, 148K, 148K half-up)
     $t2Cases = @(

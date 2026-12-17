@@ -60,25 +60,6 @@ try {
     }
 } catch {}
 
-if (-not [string]::IsNullOrWhiteSpace($artifactDir)) {
-    $sessPointer = Join-Path $artifactDir ".vigiles_session"
-    if (Test-Path -LiteralPath $sessPointer) {
-        try {
-            $ptr = [System.IO.File]::ReadAllText($sessPointer, [System.Text.Encoding]::UTF8).Trim().Trim([char]65279) | ConvertFrom-Json
-            $sessMgr = Join-Path $PSScriptRoot "vigiles_session_manager.ps1"
-            if (-not (Test-Path -LiteralPath $sessMgr)) {
-                $sessMgr = Join-Path $HOME ".gemini\config\scripts\vigiles_session_manager.ps1"
-            }
-            if (Test-Path -LiteralPath $sessMgr) {
-                $wsHint = if ($ptr -and $ptr.effectiveWorkDir) { [string]$ptr.effectiveWorkDir } elseif ($ptr -and $ptr.repoRoot) { [string]$ptr.repoRoot } else { "" }
-                if (-not [string]::IsNullOrWhiteSpace($wsHint)) {
-                    $null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sessMgr -Action Complete -ConversationId $conversationId -ArtifactDir $artifactDir -WorkspacePath $wsHint -Json 2>$null
-                }
-            }
-        } catch {}
-    }
-}
-
 # Watchdog gecici dosya supurmesi (Yalnizca 1 saatten eski yetim payload/exec artıkları)
 try {
     $wdTempDir = Join-Path ([System.IO.Path]::GetTempPath()) "vigiles_watchdog"

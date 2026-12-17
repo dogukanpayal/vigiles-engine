@@ -201,13 +201,13 @@ Assert-Test "lite/SKILL.md ve vigiles-light/SKILL.md Anti-Slop & DESIGN.md hijye
     (($liteRaw -match 'DESIGN\.md') -and ($liteRaw -match 'Anti-Slop') -and ($vlRaw -match 'DESIGN\.md') -and ($vlRaw -match 'Anti-Slop')) `
     "lite veya vigiles-light icinde Anti-Slop/DESIGN.md yok"
 
-Assert-Test "KURALLAR.md [KURAL-022] korunmali ve [KURAL-023] Anti-Slop kuralini icermeli" `
-    (($kurallarRaw -match '\[KURAL-022\]') -and ($kurallarRaw -match '\[KURAL-023\]') -and ($kurallarRaw -match 'Anti-Slop') -and ($kurallarRaw -match 'DESIGN\.md') -and ($kurallarRaw -match 'design-critic\.md')) `
-    "KURALLAR.md icinde [KURAL-022] veya [KURAL-023] eksik"
+Assert-Test "KURALLAR.md [KURAL-021] korunmali ve [KURAL-023] Anti-Slop kuralini icermeli" `
+    (($kurallarRaw -match '\[KURAL-021\]') -and ($kurallarRaw -match '\[KURAL-023\]') -and ($kurallarRaw -match 'Anti-Slop') -and ($kurallarRaw -match 'DESIGN\.md') -and ($kurallarRaw -match 'design-critic\.md')) `
+    "KURALLAR.md icinde [KURAL-021] veya [KURAL-023] eksik"
 
-Assert-Test "KURALLAR.template.md [KURAL-022] korunmali ve [KURAL-023] Anti-Slop kuralini icermeli" `
-    (($kurallarTplRaw -match '\[KURAL-022\]') -and ($kurallarTplRaw -match '\[KURAL-023\]') -and ($kurallarTplRaw -match 'Anti-Slop') -and ($kurallarTplRaw -match 'DESIGN\.md') -and ($kurallarTplRaw -match 'design-critic\.md')) `
-    "KURALLAR.template.md icinde [KURAL-022] veya [KURAL-023] eksik"
+Assert-Test "KURALLAR.template.md [KURAL-021] korunmali ve [KURAL-023] Anti-Slop kuralini icermeli" `
+    (($kurallarTplRaw -match '\[KURAL-021\]') -and ($kurallarTplRaw -match '\[KURAL-023\]') -and ($kurallarTplRaw -match 'Anti-Slop') -and ($kurallarTplRaw -match 'DESIGN\.md') -and ($kurallarTplRaw -match 'design-critic\.md')) `
+    "KURALLAR.template.md icinde [KURAL-021] veya [KURAL-023] eksik"
 
 # ------------------------------------------------------------------------------
 # GRUP 4: sentinel_guard.ps1 DESIGN.md Izolasyon, UTF-8 BOM & Telemetrisizlik

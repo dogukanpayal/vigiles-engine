@@ -289,6 +289,10 @@ try {
     $customHookPreserved = (-not $isWorktree) -or ($null -ne $syncHooksObj.PSObject.Properties["custom-user-hook"])
     $noLiveHookKey = (-not $coreHooksObj.PSObject.Properties["live-mission-control"]) -and
                      (-not $syncHooksObj.PSObject.Properties["live-mission-control"]) -and
+                     (-not $coreHooksObj.PSObject.Properties["session-file-ledger"]) -and
+                     (-not $syncHooksObj.PSObject.Properties["session-file-ledger"]) -and
+                     ($null -ne $coreHooksObj.PSObject.Properties["project-write-lock"]) -and
+                     ($null -ne $syncHooksObj.PSObject.Properties["project-write-lock"]) -and
                      ($null -ne $coreHooksObj.PSObject.Properties["vigiles-session"]) -and
                      ($null -ne $syncHooksObj.PSObject.Properties["vigiles-session"]) -and
                      $customHookPreserved
@@ -377,9 +381,9 @@ try {
 
     $nonBareInputs = @(
         "/pro sadece ilk adimi yap",
-        "/pro --worktree",
+        "/pro --fast",
         "/p sadece ilk adimi yap",
-        "/p --worktree",
+        "/p --fast",
         "/lite renk duzelt",
         "/l renk duzelt",
         "/pro`nek not",

@@ -1,7 +1,7 @@
 # 🏛️ Vigiles Engine (Kurşungeçirmez 19 Elemanlı Otonom Yazılım Şirketi)
 ## Nihai Sistem Mimarisi ve Operasyonel El Kitabı (Master Handbook)
 
-> **Sürüm:** 3.0 (Çekirdek Kanca, Watchdog & Paralel Worktree Entegreli)  
+> **Sürüm:** 3.1 (Çekirdek Kanca, Watchdog & Proje Başına Tek Yazıcı Kuyruğu Entegreli)  
 > **Durum:** ✅ ÜRETİME HAZIR (PRODUCTION-READY)  
 > **Mühendislik Vitesi:** 🚀 Otonom Yazılım Fabrikası  
 
@@ -78,16 +78,17 @@ flowchart TD
 | **16** | **GÖRSEL RAPOR (`/rapor`)** | UI değişikliklerinde ekran görüntülü yerel HTML raporu üretir. | `visual_report_generator.ps1` |
 | **17** | **GECE NÖBETÇİSİ** | Gece 03:00'te uykuda refactoring ve güvenlik taraması yapar. | `gece_nobetci.ps1` / cron |
 | **18** | **HATA DEDEKTİFİ** | Sentry MCP hatalarını TDD testine çevirir. | Sentry MCP |
-| **19** | **GİT & PUSH KONTROLÜ** | Sıfır otomatik push prensibi; iş bitince haber verir, `/push` ile GitHub'a aktarır. | `git_push_manager.ps1` |
+| **19** | **MANUEL GİT KONTROLÜ** | Evrensel sıfır otomatik git prensibi; `project_write_lock.ps1` tüm `git add/commit/push` çağrılarını engeller, teslim kullanıcıdadır. | `project_write_lock.ps1` |
 
 ---
 
 ## 🛠️ 3. Çekirdek Kanca ve İzolasyon Altyapısı
 
-Sistem oturum izolasyonu ve güvenliğini üç hafif çekirdek katmanıyla yürütür:
+Sistem oturum izolasyonu, yazma kilidi ve güvenliği dört hafif çekirdek katmanıyla yürütür:
 
-* **Oturum & Worktree Kancası (`vigiles_session_hook.ps1`):** Yalnızca `/pro` ve `/lite` komutlarında `.vigiles_active` bayrağını koyar ve paralel çalışmada izole Git worktree açar.
-* **Güvenlik Muhafızı (`sentinel_guard.ps1`):** `.env`, açık API anahtarları, şişkin paketler ve paralel worktree dışı yazımları engeller.
+* **Oturum Kancası (`vigiles_session_hook.ps1`):** Yalnızca `/pro` ve `/lite` komutlarında `.vigiles_active` bayrağını koyar ve oturum kaydını başlatır.
+* **Proje Başına Tek Yazıcı Kuyruğu (`project_write_lock.ps1`):** Aynı projede tek ana sohbet (ve alt ajanları) yazma kilidini tutar, diğerlerini `schedule` + 3dk/1dk `ask_question` eskalasyonuyla sıraya alır ve evrensel Sıfır Oto-Git (`git add/commit/push` deny) uygular.
+* **Güvenlik Muhafızı (`sentinel_guard.ps1`):** `.env`, açık API anahtarları, şişkin paketler ve `.vigiles-raporlar` sızıntılarını engeller.
 * **Komut Bekçisi (`command_watchdog.ps1`):** Watch-mode ve interaktif terminal tuzaklarını engeller, donan süreç ağaçlarını keser.
 
 ---
@@ -96,14 +97,13 @@ Sistem oturum izolasyonu ve güvenliğini üç hafif çekirdek katmanıyla yür�
 
 ```text
 ~/.gemini/config/                              <-- KÜRESEL SİSTEM MERKEZİ
-├── hooks.json                                 # Sentinel, Session, Watchdog, Ledger & Readonly Kancaları
+├── hooks.json                                 # Sentinel, Session, Watchdog, WriteLock, TokenMeter & Readonly Kancaları
 ├── scripts/
-│   ├── vigiles_session_hook.ps1               # /pro & /lite Oturum ve Worktree Başlatıcısı
-│   ├── sentinel_guard.ps1                     # Zero-Leak, Anti-Bloat & Worktree Yol Kalkanı
+│   ├── vigiles_session_hook.ps1               # /pro & /lite Oturum Başlatıcısı
+│   ├── sentinel_guard.ps1                     # Zero-Leak & Anti-Bloat Kalkanı
 │   ├── command_watchdog.ps1                   # Evrensel Sıkışan Komut Önleyici
+│   ├── project_write_lock.ps1                 # Proje Başına Tek Yazıcı Kuyruğu & Evrensel Zero Auto-Git
 │   ├── think_readonly_guard.ps1               # /think (/t), /thinkquick, /planner & /summary Salt-Okunur Kanca
-│   ├── session_file_ledger.ps1                # Çoklu Sohbet Dosya Zimmeti
-│   ├── git_push_manager.ps1                   # Seçici /pushprep -> /push Dağıtım Yöneticisi
 │   └── gece_nobetci.ps1                       # 03:00 Gece Nöbetçisi Denetçisi
 ├── templates/
 │   ├── DURUM.template.md                      # Şantiye Defteri Şablonu
@@ -114,15 +114,15 @@ Sistem oturum izolasyonu ve güvenliğini üç hafif çekirdek katmanıyla yür�
 └── skills/
     ├── pro/                                   # Otonom Vigiles Yeteneği & Rol Kartları
     ├── thinkquick/, think/, t/, summary/ & planner/ # Hızlı Düşünce (/thinkquick), Consilium (/think, /t), Özet (/summary) & Planlayıcı (/planner)
-    ├── lite/ & vigiles-light/                 # Vigiles Light (/lite) Cerrahi Müdahale Protokolü
-    └── push/, merge/, chatdiff/, rapor/, gitignore/
+    ├── lite/, l/ & vigiles-light/             # Vigiles Light (/lite) Cerrahi Müdahale Protokolü
+    └── rapor/, gitignore/, design/
 
 Workspace (Proje Kök Dizini)
-├── DURUM.md                                   # Canlı Şantiye Defteri (Son durum & karne)
+├── DURUM.md                                   # Canlı Şantiye Defteri (Son durum & karne; <artifactDirectoryPath> altında)
 ├── KURALLAR.md                                # Şirket Anayasası (KURAL-001 - KURAL-029)
-├── tests/                                     # 15 Paket Sistem, İzolasyon & Kaos Testleri
+├── tests/                                     # 11 Paket Sistem, İzolasyon & Kaos Testleri
 ├── install.ps1                                # Taşınabilir & Hook-Merge Destekli Kurulum Betiği
-└── Run-MasterVerification.ps1                 # Konsolide 15/15 Sistem Doğrulayıcı
+└── Run-MasterVerification.ps1                 # Konsolide 11/11 Sistem Doğrulayıcı
 ```
 
 ---
@@ -135,8 +135,8 @@ Sistemi gelecekteki herhangi bir projenizde devreye almak için:
    Sohbete doğrudan `/pro` yazın veya *"Vigiles modunu başlat"* deyin.
 2. **Otomatik Kurulum:**  
    Baş Mimar projede `DURUM.md` ve `KURALLAR.md` dosyalarını otomatik olarak açar.
-3. **Görsel Rapor & Güvenli Dağıtım:**
-   UI değişiklikleri sonrasında `/rapor` ile yerel görsel özet üretebilir, ardından `/pushprep` -> `/push` veya `/merge` ile değişiklikleri kontrollü biçimde teslim alabilirsiniz.
+3. **Görsel Rapor & Güvenli Manuel Teslim:**
+   UI değişiklikleri sonrasında `/rapor` ile yerel görsel özet üretebilir, ardından tüm değişiklikleri kendi kontrolünüzde manuel `git commit` ve `git push` ile yayınlayabilirsiniz.
 4. **Vizyonu Verin:**  
    Şirket Sahibi olarak vizyonunuzu söyleyin; fabrika planlama, TDD, güvenlik kontrolü, kaos testi ve yargıç onayını otonom olarak yönetsin!
 

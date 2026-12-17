@@ -91,17 +91,6 @@ function Invoke-GitLocal {
 
 function Resolve-ProjectContext([string]$rawProjectDir, [string]$artDir) {
     $startDir = $rawProjectDir
-    if ([string]::IsNullOrWhiteSpace($startDir) -and -not [string]::IsNullOrWhiteSpace($artDir)) {
-        $wtFile = Join-Path $artDir ".vigiles_worktree"
-        if (Test-Path -LiteralPath $wtFile) {
-            try {
-                $wtObj = [System.IO.File]::ReadAllText($wtFile, [System.Text.Encoding]::UTF8).Trim().Trim([char]65279) | ConvertFrom-Json
-                if ($wtObj -and $wtObj.worktreePath -and (Test-Path -LiteralPath $wtObj.worktreePath)) {
-                    $startDir = [string]$wtObj.worktreePath
-                }
-            } catch {}
-        }
-    }
     if ([string]::IsNullOrWhiteSpace($startDir)) {
         $startDir = (Get-Location).Path
     }
@@ -320,12 +309,6 @@ function Detect-SessionMode([string]$explicitMode, [string]$artDir, [string]$cid
         return $explicitMode.Trim()
     }
     if (-not [string]::IsNullOrWhiteSpace($artDir)) {
-        $wtFile = Join-Path $artDir ".vigiles_worktree"
-        if (Test-Path -LiteralPath $wtFile) { return "/pro" }
-
-        $sessFile = Join-Path $artDir ".vigiles_session"
-        if (Test-Path -LiteralPath $sessFile) { return "/pro" }
-
         $activeFile = Join-Path $artDir ".vigiles_active"
         if (Test-Path -LiteralPath $activeFile) {
             try {

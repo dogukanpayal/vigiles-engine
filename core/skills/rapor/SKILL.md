@@ -25,7 +25,7 @@ Bu yetenek (skill), kullanıcı **/rapor** yazdığında `/pro` veya `/lite` sı
 ## 📋 İcra Akışı
 
 ### Adım 1: Çalışma Dizinini ve Mevcut Kanıtı Kontrol Et
-- Oturum paralel `.worktrees/pro-<id>` içindeyse hedef proje yolu olarak aktif worktree yolunu, değilse mevcut çalışma dizinini al.
+- Hedef proje yolu olarak mevcut çalışma dizinini al.
 - `<artifactDirectoryPath>/visual_changes.json` dosyasının mevcut olup olmadığını kontrol et:
   * **Durum A (`/pro` Sonrası — Hazır Manifest):** `visual_changes.json` ve `.png` dosyaları Özel Tester tarafından zaten oluşturulduysa görselleri yeniden `read_file` ile okuma (**0 ekstra görsel token**). Doğrudan Adım 2'ye geç.
   * **Durum B (`/lite` Sonrası veya Eksik Ekran Görüntüsü):** `visual_changes.json` yoksa önce `git status --short` ile yalnızca değişen UI dosyalarını gör (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`).
@@ -50,7 +50,7 @@ Bu yetenek (skill), kullanıcı **/rapor** yazdığında `/pro` veya `/lite` sı
 Aşağıdaki PowerShell komutunu çalıştır:
 ```powershell
 $gen = if (Test-Path ".\core\scripts\visual_report_generator.ps1") { ".\core\scripts\visual_report_generator.ps1" } else { "$HOME\.gemini\config\scripts\visual_report_generator.ps1" }
-powershell -NoProfile -ExecutionPolicy Bypass -File $gen -ProjectDir "<aktif_proje_veya_worktree_yolu>" -ArtifactDir "<artifactDirectoryPath>" -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File $gen -ProjectDir "<aktif_proje_yolu>" -ArtifactDir "<artifactDirectoryPath>" -Json
 ```
 
 Betik otomatik olarak şunları yapar:
@@ -65,4 +65,4 @@ Betik otomatik olarak şunları yapar:
 - Kullanıcıya yalnızca şu kısa özeti sun:
   * 📄 **Rapor Dosyası:** Tıklanabilir `file:///` bağlantısı (`reportUrl`)
   * 🖼️ **Listelenen Görsel:** Kaç adet ekran görüntüsü ve kısa açıklama eklendiği
-  * 🛡️ **GitHub Koruması:** Raporun `.gitignore` içine kaydedildiği ve `/push` / `/pushadd` üzerinden GitHub'a gönderilmesinin kesin olarak engellendiği
+  * 🛡️ **GitHub Koruması:** Raporun `.gitignore` ve `.git/info/exclude` içine kaydedildiği ve Git deposuna eklenmesinin güvenlik kancası tarafından kesin engellendiği

@@ -15,20 +15,16 @@ $suiteTimeoutMs = $suiteTimeoutSec * 1000
 
 $suites = @(
     "tests\Test-CommandWatchdog.ps1",
-    "tests\Test-ChatDiffViewer.ps1",
-    "tests\Test-GitPushManager.ps1",
-    "tests\Test-SessionPushIsolation.ps1",
+    "tests\Test-ProjectWriteLock.ps1",
     "tests\Test-VigilesLightIntegrity.ps1",
     "tests\Test-VigilesIsolation.ps1",
     "tests\Test-VigilesConsiliumIntegrity.ps1",
     "tests\Test-ConsiliumScenarioSimulation.ps1",
     "tests\Test-AntiSlopDesignSystem.ps1",
-    "tests\Test-MultiSessionWorktree.ps1",
     "tests\Test-ContextSelectArchitecture.ps1",
     "tests\Test-VisualReportSystem.ps1",
     "tests\Test-GitignoreAdvisor.ps1",
-    "tests\Test-ContextTokenMeter.ps1",
-    "tests\Chaos-ParallelProSessions.ps1"
+    "tests\Test-ContextTokenMeter.ps1"
 )
 
 Write-Host "=====================================================" -ForegroundColor Cyan

@@ -86,7 +86,7 @@ try {
     Assert-Test "KURALLAR.md ve KURALLAR.template.md icerikleri birebir senkron olmali" ($kHash -eq $ktHash) "Hash eslesmesi: $($kHash -eq $ktHash)"
 
     $kRaw = [System.IO.File]::ReadAllText($kurallarPath, [System.Text.Encoding]::UTF8)
-    $expectedNums = @(1..7) + @(9, 12, 14, 16) + @(19..29)
+    $expectedNums = @(1..7) + @(9, 12, 14, 16) + @(19, 20, 21, 23, 24, 25, 28, 29)
     $allNumsPresent = $true
     $missingNums = @()
     foreach ($n in $expectedNums) {
@@ -96,10 +96,10 @@ try {
             $missingNums += $tag
         }
     }
-    Assert-Test "KURAL-001..007, 009, 012, 014, 016, 019..029 eksiksiz bulunmali" $allNumsPresent ("Eksik: " + ($missingNums -join ", "))
+    Assert-Test "KURAL-001..007, 009, 012, 014, 016, 019..021, 023..025, 028..029 eksiksiz bulunmali" $allNumsPresent ("Eksik: " + ($missingNums -join ", "))
 
     $parsedRuleLines = @($kRaw -split "`r?`n" | Where-Object { $_ -match '^\s*\*\s*\[KURAL-(\d+)\]\s*:\s*(.+)$' })
-    Assert-Test "Tum kurallar vigiles_merge_manager.ps1 satir deseniyle eslesmeli (22 kural)" ($parsedRuleLines.Count -eq 22) "Eslesen satir: $($parsedRuleLines.Count)"
+    Assert-Test "Tum kurallar anayasa satir deseniyle eslesmeli (19 kural)" ($parsedRuleLines.Count -eq 19) "Eslesen satir: $($parsedRuleLines.Count)"
 
     $safetyOk = ($kRaw -match 'Never Code Blindly') -and ($kRaw -match 'Zero-Leak') -and ($kRaw -match 'Zero Auto-Git') -and ($kRaw -match 'Anti-Slop') -and ($kRaw -match 'DESIGN\.md') -and ($kRaw -match 'AGENTS\.md')
     Assert-Test "Cekirdek guvenlik ve mimari kurallari hep acik ana dosyada korunmali" $safetyOk "Core safety keywords present"

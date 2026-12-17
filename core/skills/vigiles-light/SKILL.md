@@ -31,7 +31,7 @@ You are operating under the **Vigiles Light Protocol (VLP)**. In this mode, you 
    - **⚡ Anti-Bloat**: Küçük bir iş için dev harici kütüphaneler projeye eklenemez.
    - **🎨 Anti-Slop UI Hijyeni**: UI/CSS rötuşlarında projede `DESIGN.md` varsa tokenlarına uy; yoksa klişe mor gradient, varsayılan kart çorbası veya rastgele emoji ikonlar üretmeden temiz, kontrastlı ve erişilebilir CSS/Tailwind yaz.
    - **⏱️ Sıkışmayan Terminal (`command-watchdog`)**: Tüm doğrulama komutları tek seferlik/non-interactive (`vitest run`, `--watchAll=false`) çalıştırılır; canlı sunucu gerekiyorsa `IsDaemon: true` verilir ve sıkışan komutlar OS süreç giyotiniyle otomatik kesilir.
-   - **🔀 Sıfır Otomatik Git**: Sistem asla kendi kendine `git commit` veya `git push` yapmaz. İş bittiğinde kullanıcıya `/push` hatırlatması yapılır.
+   - **🔀 Sıfır Otomatik Git**: Sistem kendiliğinden asla `git add`, `git commit` veya `git push` çalıştırmaz (`project_write_lock.ps1`). İş bittiğinde dosya yerel klasörde hazır bırakılır; kullanıcı isterse `/push` yazabilir veya manuel Git işlemi yapabilir.
 5. **Yalın `/lite` Varsayılanı (Planı Doğrudan Uygula)**:
    - Komutun yanına ek talimat yazıldığında (`/lite ...`) mevcut davranış aynen korunur.
    - Kullanıcı yalnızca `/lite` (veya `/l`, `/vigiles-light`, `/v-light`) yazdığında sohbette üzerinde anlaşılmış güncel, tek ve net bir plan varsa (örneğin son `/planner` çıktısı veya netleşmiş tek somut düzeltme), bunu *"Tamamdır, bu planı uygula"* talimatı sayarak doğrudan 3 satırlık mikro-planla uygulamaya geçilir.
@@ -54,7 +54,7 @@ Tüm süreç 19 rol yerine 3 temel odakta tek akışta icra edilir:
        └──► [🎯 Hızlı Sanity QA] (Hedefli Tek Birim Test veya Syntax Check)
        │
        ▼
-[3. TESLİMAT] ──► Temiz Özet & /push Çağrısı (Git'e dokunulmaz)
+[3. TESLİMAT] ──► Temiz Özet & Hazır Bildirimi (Git'e dokunulmaz)
 ```
 
 1. **Cerrahi Operatör (Surgical Dev)**:
@@ -89,14 +89,14 @@ Kullanıcının talimatını okur okumaz sohbete şu formatta mikro-planı sunun
 - Varsa etkilenen fonksiyonun tekil testini `run_command` ile çalıştırın.
 - Birim test yoksa dosyanın derleme (build/typecheck/lint) hatası vermediğini doğrulayın.
 
-### Adım 4: Teslimat ve /push Yetkisi
+### Adım 4: Teslimat ve Manuel Git Bildirimi
 İşlem tamamlandığında kısa ve profesyonel bir teslimat mesajı verin:
 ```markdown
 ✅ **Cerrahi Müdahale Tamamlandı!**
 - **Değiştirilen Dosya:** [file_name](file:///path/to/file)
 - **Doğrulama Sonucu:** [Geçen test veya derleme durumu]
 
-🚀 Pushlanacak dosyaları incelemek için **/pushprep**, önizleyip GitHub'a göndermek için **/push** komutunu yazabilirsiniz.
+🔀 Değişiklikler proje klasöründe hazır; uzak depoya göndermek için **/push** yazabilir veya Git işlemlerini manuel yapabilirsiniz.
 ```
 - **Koşullu `/rapor` Önerisi (Yalnızca UI Değiştiyse):** Bu oturumda yalnızca arayüz/görsel katmanda (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte` vb.) değişiklik yapıldıysa teslimat mesajının en altına şu tek satırı ekle *(salt backend/CLI/test/doküman işlerinde ekleme; `/lite` sırasında ekstra ekran görüntüsü alma)*:
   `🖼️ Yapılan görsel değişiklikleri ekran görüntülü incelemek için **/rapor** komutunu yazabilirsiniz.`

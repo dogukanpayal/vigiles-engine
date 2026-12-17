@@ -57,17 +57,6 @@ function Set-ObjProp($obj, [string]$name, $value) {
     }
 }
 
-function Get-VigilesRepoHash([string]$text) {
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        $bytes = $script:Utf8NoBom.GetBytes($text.ToLowerInvariant())
-        $hash = $sha.ComputeHash($bytes)
-        return ([BitConverter]::ToString($hash) -replace '-', '').ToLowerInvariant().Substring(0, 12)
-    } finally {
-        $sha.Dispose()
-    }
-}
-
 function Format-GitProcessArg([string]$arg) {
     if ($null -eq $arg -or $arg -eq "") { return '""' }
     if ($arg -notmatch '[\s"]') { return $arg }
@@ -200,8 +189,6 @@ function Get-GitignoreAdvisorContext {
     $gitDir = ""
     $commonGitDir = ""
     $excludePath = ""
-    $vigilesDir = ""
-    $ledgerPath = ""
 
     try {
         $insideRes = Invoke-GitInDir -WorkingDir $fullTarget -GitArgs @("rev-parse", "--is-inside-work-tree")
@@ -244,9 +231,6 @@ function Get-GitignoreAdvisorContext {
             } else {
                 $excludePath = Join-Path $commonGitDir "info\exclude"
             }
-
-            $vigilesDir = Join-Path $gitDir "vigiles"
-            $ledgerPath = Join-Path $vigilesDir "file_ledger.json"
         }
     } catch {
         $isGitRepo = $false
@@ -262,8 +246,6 @@ function Get-GitignoreAdvisorContext {
         TargetPath      = $fullTarget
         GitDir          = $gitDir
         CommonGitDir    = $commonGitDir
-        VigilesDir      = $vigilesDir
-        LedgerPath      = $ledgerPath
         GitignorePath   = $gitignorePath
         GitignoreExists = $gitignoreExists
         ExcludePath     = $excludePath
@@ -829,7 +811,7 @@ function Invoke-GitignoreScan {
             $sdRel = if ($relDir) { "$relDir/$($sd.Name)" } else { $sd.Name }
 
             if ($prunedSet.Contains($sd.Name)) {
-                if ($sd.Name -ine ".git" -and $sd.Name -ine ".worktrees") {
+                if ($sd.Name -ine ".git") {
                     if (-not $prunedDirDiskHits.ContainsKey($sd.Name)) {
                         $prunedDirDiskHits[$sd.Name] = [System.Collections.Generic.List[string]]::new()
                     }
@@ -1287,105 +1269,6 @@ function Add-GitignoreEntries {
     }
 }
 
-function Register-GitignoreInLedger {
-    param(
-        [Parameter(Mandatory = $true)]$Ctx,
-        [Parameter(Mandatory = $true)][string]$ConversationId
-    )
-
-    if (-not $Ctx.IsGitRepo -or [string]::IsNullOrWhiteSpace($ConversationId)) { return $false }
-    if (-not (Test-Path -LiteralPath $Ctx.GitignorePath -PathType Leaf)) { return $false }
-
-    $cid = $ConversationId.Trim()
-    $mutexName = "Local\VigilesFileLedger_" + (Get-VigilesRepoHash $Ctx.GitDir)
-    $mutex = New-Object System.Threading.Mutex($false, $mutexName)
-    $acquired = $false
-
-    try {
-        try {
-            $acquired = $mutex.WaitOne(5000)
-        } catch [System.Threading.AbandonedMutexException] {
-            $acquired = $true
-        }
-
-        if (-not (Test-Path -LiteralPath $Ctx.VigilesDir)) {
-            New-Item -ItemType Directory -Path $Ctx.VigilesDir -Force | Out-Null
-        }
-
-        $ledger = $null
-        if (Test-Path -LiteralPath $Ctx.LedgerPath -PathType Leaf) {
-            try {
-                $ledger = Read-Utf8JsonFile $Ctx.LedgerPath
-            } catch {}
-        }
-        if (-not $ledger) {
-            $ledger = [PSCustomObject]@{
-                version = 1
-                chats   = [PSCustomObject]@{}
-                files   = [PSCustomObject]@{}
-                commits = [PSCustomObject]@{}
-            }
-        }
-        if (-not $ledger.chats)   { Set-ObjProp $ledger "chats"   ([PSCustomObject]@{}) }
-        if (-not $ledger.files)   { Set-ObjProp $ledger "files"   ([PSCustomObject]@{}) }
-        if (-not $ledger.commits) { Set-ObjProp $ledger "commits" ([PSCustomObject]@{}) }
-
-        $nowIso = (Get-Date).ToString("o")
-        $envTitle = if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONVERSATION_TITLE)) { $env:VIGILES_CONVERSATION_TITLE.Trim() } else { "" }
-        $shortId = if ($cid.Length -ge 8) { $cid.Substring(0, 8) } else { $cid }
-        $chatTitle = if ($envTitle) { $envTitle } else { "Sohbet ($shortId)" }
-
-        if ($ledger.chats.PSObject.Properties[$cid]) {
-            if ($envTitle) { Set-ObjProp $ledger.chats.$cid "title" $envTitle }
-            Set-ObjProp $ledger.chats.$cid "lastSeenAt" $nowIso
-        } else {
-            Set-ObjProp $ledger.chats $cid ([PSCustomObject]@{
-                title      = $chatTitle
-                lastSeenAt = $nowIso
-            })
-        }
-
-        $rel = ".gitignore"
-        $mtimeTicks = (Get-Item -LiteralPath $Ctx.GitignorePath).LastWriteTimeUtc.Ticks
-        if (-not $ledger.files.PSObject.Properties[$rel]) {
-            Set-ObjProp $ledger.files $rel ([PSCustomObject]@{
-                editors                = [PSCustomObject]@{}
-                lastKnownMtimeUtcTicks = $mtimeTicks
-                lastKnownExists        = $true
-            })
-        } else {
-            Set-ObjProp $ledger.files.$rel "lastKnownMtimeUtcTicks" $mtimeTicks
-            Set-ObjProp $ledger.files.$rel "lastKnownExists" $true
-            if (-not $ledger.files.$rel.editors) {
-                Set-ObjProp $ledger.files.$rel "editors" ([PSCustomObject]@{})
-            }
-        }
-
-        $edMap = $ledger.files.$rel.editors
-        if ($edMap.PSObject.Properties[$cid]) {
-            Set-ObjProp $edMap.$cid "lastEditedAt" $nowIso
-            Set-ObjProp $edMap.$cid "tool" "gitignore_advisor"
-        } else {
-            Set-ObjProp $edMap $cid ([PSCustomObject]@{
-                firstEditedAt = $nowIso
-                lastEditedAt  = $nowIso
-                tool          = "gitignore_advisor"
-            })
-        }
-
-        $jsonStr = $ledger | ConvertTo-Json -Depth 10
-        $tmp = "$($Ctx.LedgerPath).tmp." + ([System.Guid]::NewGuid().ToString().Substring(0, 6))
-        [System.IO.File]::WriteAllText($tmp, $jsonStr, $script:Utf8NoBom)
-        Move-Item -LiteralPath $tmp -Destination $Ctx.LedgerPath -Force
-        return $true
-    } finally {
-        if ($acquired) {
-            try { $mutex.ReleaseMutex() } catch {}
-        }
-        $mutex.Dispose()
-    }
-}
-
 function Test-ExplicitPatternSafety([string]$token) {
     if ([string]::IsNullOrWhiteSpace($token)) {
         throw "Bos veya yalnizca bosluk iceren hedef deseni kabul edilmez."
@@ -1586,12 +1469,6 @@ function Invoke-GitignoreApply {
         }
     }
 
-    $effectiveCid = if (-not [string]::IsNullOrWhiteSpace($env:VIGILES_CONVERSATION_ID)) {
-        $env:VIGILES_CONVERSATION_ID.Trim()
-    } else {
-        $ConversationId.Trim()
-    }
-
     if ($DryRun) {
         # DryRun: diske veya git indexine hicbir sey yazmadan ne eklenecegini hesapla
         $previewState = Get-ExistingIgnoreState -gitignorePath $ctx.GitignorePath -excludePath ""
@@ -1625,16 +1502,10 @@ function Invoke-GitignoreApply {
             UntrackedCount      = if ($Untrack -and $ctx.IsGitRepo) { $trackedToUntrack.Count } else { 0 }
             UntrackedFiles      = if ($Untrack -and $ctx.IsGitRepo) { @($trackedToUntrack.ToArray()) } else { @() }
             TrackedWarnings     = if (-not $Untrack) { @($trackedWarnings.ToArray()) } else { @() }
-            LedgerRegistered    = $false
         }
     }
 
     $addRes = Add-GitignoreEntries -RepoRoot $ctx.RepoRoot -Entries ($selectedEntries.ToArray())
-
-    $ledgerRegistered = $false
-    if ($ctx.IsGitRepo -and -not [string]::IsNullOrWhiteSpace($effectiveCid) -and $addRes.AddedCount -gt 0) {
-        $ledgerRegistered = Register-GitignoreInLedger -Ctx $ctx -ConversationId $effectiveCid
-    }
 
     $untrackedCount = 0
     $untrackedDone = @()
@@ -1665,7 +1536,6 @@ function Invoke-GitignoreApply {
         UntrackedCount      = $untrackedCount
         UntrackedFiles      = $untrackedDone
         TrackedWarnings     = if (-not $Untrack) { @($trackedWarnings.ToArray()) } else { @() }
-        LedgerRegistered    = $ledgerRegistered
     }
 }
 

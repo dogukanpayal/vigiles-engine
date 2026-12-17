@@ -71,7 +71,7 @@ $ws = Split-Path -Parent $PSScriptRoot
 $raporSkillPath    = Join-Path $ws "core\skills\rapor\SKILL.md"
 $generatorPath     = Join-Path $ws "core\scripts\visual_report_generator.ps1"
 $templatePath      = Join-Path $ws "core\templates\visual_report.template.html"
-$pushMgrPath       = Join-Path $ws "core\scripts\git_push_manager.ps1"
+$lockHookPath      = Join-Path $ws "core\scripts\project_write_lock.ps1"
 $sentinelPath      = Join-Path $ws "core\scripts\sentinel_guard.ps1"
 $proSkillPath      = Join-Path $ws "core\skills\pro\SKILL.md"
 $testerPersonaPath = Join-Path $ws "core\skills\pro\personas\special-tester.md"
@@ -95,8 +95,8 @@ try {
         ((Test-Path $raporSkillPath) -and ((Read-Utf8 $raporSkillPath) -match 'name:\s*rapor') -and ((Read-Utf8 $raporSkillPath) -match 'visual_report_generator\.ps1')) `
         "rapor SKILL.md kontrolu"
 
-    Assert-Test "visual_report_generator.ps1, git_push_manager.ps1, sentinel_guard.ps1 ve test dosyasi UTF-8 BOM olmali" `
-        ((Test-HasUtf8Bom $generatorPath) -and (Test-HasUtf8Bom $pushMgrPath) -and (Test-HasUtf8Bom $sentinelPath) -and (Test-HasUtf8Bom $PSCommandPath)) `
+    Assert-Test "visual_report_generator.ps1, project_write_lock.ps1, sentinel_guard.ps1 ve test dosyasi UTF-8 BOM olmali" `
+        ((Test-HasUtf8Bom $generatorPath) -and (Test-HasUtf8Bom $lockHookPath) -and (Test-HasUtf8Bom $sentinelPath) -and (Test-HasUtf8Bom $PSCommandPath)) `
         "EF BB BF BOM kontrolu"
 
     $tplRaw = Read-Utf8 $templatePath
@@ -219,54 +219,23 @@ try {
         "GitIgnoreUpdated=$($genOut2.gitignoreUpdated) Count=$giLineCount"
 
     # --------------------------------------------------------------------------
-    # GRUP 3: 3 Katmanli GitHub Push Engeli & Kaos Saldirilari
+    # GRUP 3: 3 Katmanli GitHub Push Engeli (Ignore + Sentinel + Evrensel Zero Auto-Git)
     # --------------------------------------------------------------------------
-    Write-Host "`n[Grup 3: 3 Katmanli GitHub Push Engeli (/pushprep, /pushadd, /push & Hook)]" -ForegroundColor Yellow
+    Write-Host "`n[Grup 3: 3 Katmanli GitHub Push Engeli (.gitignore + sentinel_guard + project_write_lock)]" -ForegroundColor Yellow
 
-    # Saldiri A: Biri .gitignore ve info/exclude'u bilerek silse bile git_push_manager raporu bloklamali!
-    Remove-Item $workGiPath -Force -ErrorAction SilentlyContinue
-    if (Test-Path $workExPath) { "" | Set-Content -Encoding UTF8 $workExPath }
-
+    # Katman 1: .gitignore ve .git/info/exclude uretilen raporu ve *.vigiles-rapor.html dosyalarini otomatik dislamali
     "<html>leak</html>" | Set-Content -Encoding UTF8 (Join-Path $workRepo "extra.vigiles-rapor.html")
-    '{"items":[]}' | Set-Content -Encoding UTF8 (Join-Path $workRepo "visual_changes.json")
-    ".btn { color: #0f766e; }" | Set-Content -Encoding UTF8 (Join-Path $workRepo "safe_ui.css")
-
-    $prepRes = Invoke-PushManager $pushMgrPath @("-Action", "Prep") $workRepo
-    $manifestJson = Read-Utf8 (Join-Path $workRepo ".git\vigiles\pushprep_cli.json") | ConvertFrom-Json
-    $safeItem  = $manifestJson.items | Where-Object { $_.path -eq "safe_ui.css" }
-    $extraItem = $manifestJson.items | Where-Object { $_.path -eq "extra.vigiles-rapor.html" }
-    $vcItem    = $manifestJson.items | Where-Object { $_.path -eq "visual_changes.json" }
-    $dirItem   = $manifestJson.items | Where-Object { $_.path -match '^\.vigiles-raporlar/' } | Select-Object -First 1
-
-    Assert-Test "Saldiri A1 (.gitignore yokken): /pushprep tum rapor dosyalarini otomatik haric tutmali" `
-        ($prepRes.ExitCode -eq 0 -and $safeItem.included -and (-not $extraItem.included) -and (-not $vcItem.included) -and ($null -eq $dirItem -or -not $dirItem.included)) `
-        "Safe=$($safeItem.included) Extra=$($extraItem.included) VC=$($vcItem.included)"
-
-    $addDirRes   = Invoke-PushManager $pushMgrPath @("-Action", "Add", "-Targets", ".vigiles-raporlar") $workRepo
-    $addExtraRes = Invoke-PushManager $pushMgrPath @("-Action", "Add", "-Targets", "extra.vigiles-rapor.html") $workRepo
-    $addVcRes    = Invoke-PushManager $pushMgrPath @("-Action", "Add", "-Targets", "visual_changes.json") $workRepo
-
-    Assert-Test "Saldiri A2: /pushadd .vigiles-raporlar klasoru, *.vigiles-rapor.html ve visual_changes.json eklemeyi reddetmeli" `
-        ($addDirRes.ExitCode -eq 1 -and $addExtraRes.ExitCode -eq 1 -and $addVcRes.ExitCode -eq 1) `
-        "Dir=$($addDirRes.ExitCode) Extra=$($addExtraRes.ExitCode) VC=$($addVcRes.ExitCode)"
-
-    # Saldiri B: .gitignore varken /pushadd .gitignore istisnasi ile bile eklenememeli!
     $null = & powershell -NoProfile -ExecutionPolicy Bypass -File $generatorPath -ProjectDir $workRepo -ArtifactDir $artDir -TemplatePath $templatePath -Json
     $repRel = ".vigiles-raporlar/" + (Split-Path -Leaf $genRes.reportPath)
-    $addIgnoredReport = Invoke-PushManager $pushMgrPath @("-Action", "Add", "-Targets", $repRel) $workRepo
-    Assert-Test "Saldiri B: .gitignore varken bile /pushadd istisnasiyla rapor eklenememeli (ExitCode 1)" `
-        ($addIgnoredReport.ExitCode -eq 1 -and $addIgnoredReport.Output -match 'ZERO-LEAK ENGELI') `
-        "Exit=$($addIgnoredReport.ExitCode)"
+    $chkExtra = (& git -C $workRepo check-ignore "extra.vigiles-rapor.html" 2>&1 | Out-String).Trim()
+    $chkRep   = (& git -C $workRepo check-ignore $repRel 2>&1 | Out-String).Trim()
+    $stCheck  = (& git -C $workRepo status --porcelain 2>&1 | Out-String)
 
-    # Gercek /push yalnizca guvenli dosyalari (safe_ui.css + .gitignore) gondermeli, raporlari ASLA gondermemeli
-    $null = Invoke-PushManager $pushMgrPath @("-Action", "Prep") $workRepo
-    $pushReal = Invoke-PushManager $pushMgrPath @("-Action", "Push", "-Approved", "-CommitMessage", "feat: safe css only") $workRepo
-    $bareTree = (& git -C $bareRepo ls-tree -r --name-only main 2>&1 | Out-String)
-    Assert-Test "Saldiri A3: Gercek /push sonrasinda GitHub (bare remote) icinde hicbir rapor bulunmamali" `
-        ($pushReal.ExitCode -eq 0 -and ($bareTree -match 'safe_ui\.css') -and ($bareTree -notmatch '\.vigiles-raporlar') -and ($bareTree -notmatch '\.vigiles-rapor\.html') -and ($bareTree -notmatch 'visual_changes\.json')) `
-        "BareTree=$bareTree"
+    Assert-Test "Katman 1: .gitignore/.git/info/exclude *.vigiles-rapor.html ve .vigiles-raporlar icerigini dislamali" `
+        (($chkExtra -match 'extra\.vigiles-rapor\.html') -and ($chkRep -match 'vigiles-rapor\.html') -and ($stCheck -notmatch 'vigiles-rapor')) `
+        "CheckExtra=$chkExtra CheckRep=$chkRep"
 
-    # Saldiri C: sentinel_guard.ps1 PreToolUse Hook engeli & telemetrisizlik + mod tespiti
+    # Katman 2 & 3: sentinel_guard.ps1 + project_write_lock.ps1 PreToolUse Hook engeli & telemetrisizlik + mod tespiti
     $hookStateDir = Join-Path $tempBase "hook_active"
     $hookInactiveDir = Join-Path $tempBase "hook_inactive"
     New-Item -ItemType Directory -Path $hookStateDir, $hookInactiveDir -Force | Out-Null
@@ -280,13 +249,14 @@ try {
         conversationId = "rapor-hook-2"; artifactDirectoryPath = $hookStateDir
         toolCall = @{ name = "run_command"; args = @{ CommandLine = "git add *.vigiles-rapor.html" } }
     }
-    $sDenyPushAdd = Invoke-SentinelGuard $sentinelPath @{
-        conversationId = "rapor-hook-3"; artifactDirectoryPath = $hookStateDir
-        toolCall = @{ name = "run_command"; args = @{ CommandLine = "powershell -File git_push_manager.ps1 -Action Add -Targets test.vigiles-rapor.html" } }
+    $sLockDenyGitAdd = Invoke-SentinelGuard $lockHookPath @{
+        hookEventName = "PreToolUse"
+        conversationId = "rapor-hook-3"; artifactDirectoryPath = $hookStateDir; workspacePaths = @($workRepo)
+        toolCall = @{ name = "run_command"; args = @{ CommandLine = "git add -f extra.vigiles-rapor.html" } }
     }
 
-    Assert-Test "Saldiri C1: sentinel_guard.ps1 git add -f ve /pushadd rapor denemelerini 'deny' ile kesmeli" `
-        (($sDenyGitAdd.Stdout -match '"decision"\s*:\s*"deny"') -and ($sDenyWildcard.Stdout -match '"decision"\s*:\s*"deny"') -and ($sDenyPushAdd.Stdout -match '"decision"\s*:\s*"deny"')) `
+    Assert-Test "Katman 2 & 3: sentinel_guard ve project_write_lock rapor ekleme / git add denemelerini 'deny' ile kesmeli" `
+        (($sDenyGitAdd.Stdout -match '"decision"\s*:\s*"deny"') -and ($sDenyWildcard.Stdout -match '"decision"\s*:\s*"deny"') -and ($sLockDenyGitAdd.Stdout -match '"decision"\s*:\s*"deny"')) `
         "Hook deny kontrolleri"
 
     $sGenAllow = Invoke-SentinelGuard $sentinelPath @{

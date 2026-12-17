@@ -127,4 +127,3 @@ Kullanıcı `/think` ile geldiğinde şu 3 senaryodan hangisinin geçerli olduğ
 | **Summary (Özetleyici)** | `/summary` | Önceki çıktıyı (veya belirtilen kapsamı) en fazla 20–25 satırda sade Türkçeyle özetler | ❌ **ASLA (Tek Tur Salt-Okunur & Sıfır-Araç)** | 0 |
 | **Vigiles Pro (Ağır İnşaat)** | `/pro` / `/p` | Sıfırdan Modül, Büyük Özellik, Düzenleme, TDD, Kaos, Yargıç (**19 Elemanlı Kadro**) | ✅ Evet (19 Elemanlı Kadro) | Dinamik (1-10+) |
 | **Vigiles Light (Cerrahi)** | `/lite` / `/l` | Hızlı Bugfix, Küçük UI/CSS Rötuşu, Sanity Test | ✅ Evet (Nokta Atışı <30s) | 0 |
-| **Push (Dağıtım)** | `/pushprep`, `/pushremove`, `/pushadd`, `/push` | İki aşamalı önizlemeli & seçici Git dağıtımı | ❌ Yalnızca Git Pipeline | 0 |

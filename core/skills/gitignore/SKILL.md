@@ -26,7 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $advisor -Action Scan -Json
 
 Tarama şunları denetler:
 1. **Teknoloji Yığını:** `package.json` bağımlılıkları ve en fazla 2 alt seviye işaretçi dosyalarla (`requirements.txt`, `Cargo.toml`, `*.csproj`, `pubspec.yaml`, `go.mod`, `Dockerfile` vb.) aktif profilleri algılar.
-2. **Budamalı Disk Taraması:** `node_modules`, `.venv`, `.git`, `.worktrees`, `dist`, `target` gibi ağır klasörlere ve symlink/junction noktalarına inmeden; diskteki gizli anahtarları (`.env`, `*.pem`, `*.key`), günlük/geçici dosyaları, Vigiles çalışma zamanı çıktılarını ve `>= LargeFileMB` büyük dosyaları tespit eder.
+2. **Budamalı Disk Taraması:** `node_modules`, `.venv`, `.git`, `dist`, `target` gibi ağır klasörlere ve symlink/junction noktalarına inmeden; diskteki gizli anahtarları (`.env`, `*.pem`, `*.key`), günlük/geçici dosyaları, Vigiles çalışma zamanı çıktılarını ve `>= LargeFileMB` büyük dosyaları tespit eder.
 3. **Tekrar Önleme & Takip Kontrolü:** Mevcut `.gitignore` ve `.git/info/exclude` kurallarını `git check-ignore --no-index` + desen normalizasyonu ile denetler (asla kopya üretmez); `git ls-files -z` ile hali hazırda Git tarafından izlenen dosyaları yakalar.
 
 ---
@@ -61,7 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $advisor -Action Apply -Targ
 powershell -NoProfile -ExecutionPolicy Bypass -File $advisor -Action Apply -All
 ```
 
-*Not: `.env.*` eklendiğinde `!.env.example`, `!.env.template`, `!.env.sample` istisnaları otomatik korunur; `.gitignore` değişikliği bu sohbetin `file_ledger.json` kaydına işlenir.*
+*Not: `.env.*` eklendiğinde `!.env.example`, `!.env.template`, `!.env.sample` istisnaları otomatik korunur.*
 
 ---
 
@@ -87,4 +87,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $advisor -Action Apply -Targ
 
 - Otomatik `git add`, `git commit` veya `git push` çalıştırma.
 - Yerel dosyaları silen (`rm` / `Remove-Item` / `git rm` `--cached` olmadan) komutlar çalıştırma.
-- Kullanıcı değişikliği gözden geçirip göndermek isterse **`/chatdiff`**, **`/pushprep`** veya **`/push`** komutlarını hatırlat.
+- Kullanıcı değişikliği gözden geçirmek isterse Git işlemlerinin manuel kontrolünde olduğunu belirt.
